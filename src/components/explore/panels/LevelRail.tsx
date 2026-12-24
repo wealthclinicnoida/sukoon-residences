@@ -3,7 +3,6 @@
 import type { LevelId } from "@/data/ids";
 import { availabilityOf, building, unitsOnLevel, type BuildingLevel } from "@/data/residences";
 import { exteriorHotspots } from "@/data/tours";
-import { formatLevel } from "@/lib/format";
 import { cx } from "@/lib/cx";
 import { useExploreStore } from "../explore-store";
 import { StatusSwatch } from "../ui/plans";
@@ -12,11 +11,10 @@ import { eyebrow, panel, type Go } from "../ui/styles";
 const TOP_FIRST = [...building.levels].reverse();
 
 function caption(level: BuildingLevel): string {
-  if (level.id === "L8") return "Duplex upper · cutaway";
-  if (level.use === "courtyard") return "Arrival · reflection pool";
-  if (level.use === "wellness") return "Hydrotherapy · yoga deck";
+  if (level.use === "basement") return "Parking · EV bays · plant";
+  if (level.use === "wellness") return "Arrival · spa club · hydrotherapy";
   const a = availabilityOf(unitsOnLevel(level.id));
-  return `${a.available} of ${a.total} available`;
+  return `${a.available} of ${a.total} available${level.use === "sky-villa" ? " · penthouses" : ""}`;
 }
 
 /**
@@ -31,9 +29,8 @@ export function LevelRail({ go, current }: { go: Go; current: LevelId | null }) 
 
   const choose = (level: BuildingLevel) => {
     setHoverLevel(null);
-    if (level.id === "L8") return go({ view: "cutaway", level: "sky-villa-upper" });
-    if (level.use === "courtyard" || level.use === "wellness") {
-      const zone = level.use === "courtyard" ? "courtyard" : "wellness-deck";
+    if (level.use === "basement" || level.use === "wellness") {
+      const zone = level.use === "basement" ? "basements" : "wellness-deck";
       const spot = exteriorHotspots.find((h) => h.zone === zone);
       if (current) go({ view: "exterior" });
       setZone(zone);
@@ -65,7 +62,7 @@ export function LevelRail({ go, current }: { go: Go; current: LevelId | null }) 
                 onBlur={() => setHoverLevel(null)}
                 className="group flex w-full items-center gap-3 border-l-2 border-transparent px-3 py-2 text-left transition-colors duration-300 hover:bg-alabaster/5 aria-[current=true]:border-bronze aria-[current=true]:bg-bronze/10 sm:px-4"
               >
-                <span className="spec w-7 text-[12px] text-bronze">{formatLevel(level.index)}</span>
+                <span className="spec w-7 text-[12px] text-bronze">{level.id}</span>
                 <span className="hidden min-w-0 flex-1 sm:block">
                   <span className="block truncate text-[12px] text-alabaster">{level.label}</span>
                   <span className="spec block truncate text-[10px] text-stone-muted">{caption(level)}</span>
@@ -78,7 +75,7 @@ export function LevelRail({ go, current }: { go: Go; current: LevelId | null }) 
                   </span>
                 )}
                 <span className="sr-only sm:hidden">
-                  {level.label}, {caption(level)}
+                  {level.id}, {level.label}, {caption(level)}
                 </span>
               </button>
             </li>

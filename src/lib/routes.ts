@@ -3,12 +3,12 @@
  * <Link href> and router.push is checked against the real route tree).
  *
  * /explore                          exterior (Mode A)
- * /explore?level=L4                 floor plate for a level (Aaroha flow)
- * /explore?unit=402                 unit card + dimensioned plan
+ * /explore?level=F3                 floor plate for a level (Aaroha flow)
+ * /explore?unit=302                 unit card + dimensioned plan
  * /explore?cutaway=sky-villa-upper  isometric show-residence cutaway (Rehan flow)
  * /explore?scene=living-pavilion    360° room (Mode B)
  * /studio?room=master-suite&d=…     Decor Studio, optionally restoring a shared design
- * /residences?unit=402              residence ledger with a unit selected
+ * /residences?unit=302              residence ledger with a unit selected
  * /inquire?design=…&unit=…          concierge form with attachments
  *
  * URL parsing lives in route-params.ts so these builders stay free of data imports

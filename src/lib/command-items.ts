@@ -29,7 +29,7 @@ export function buildCommandItems(): CommandItem[] {
   const pages: CommandItem[] = [
     { id: "page-home", group: "Pages", label: "Home", hint: "Sukoon Residences", keywords: "landing start overview", href: "/" },
     ...primaryNav.map((n) => ({ id: `page-${n.href}`, group: "Pages" as const, label: n.label, hint: n.href, keywords: n.label.toLowerCase(), href: n.href })),
-    { id: "page-floors", group: "Pages", label: "Floor Plates", hint: "Levels 02–06 · availability", keywords: "floor level plate availability inventory aaroha", href: exploreHref({ view: "level", level: "L4" }) },
+    { id: "page-floors", group: "Pages", label: "Floor Plates", hint: "F1–F5 · live availability", keywords: "floor level plate availability inventory aaroha f1 f2 f3 f4 f5 penthouse", href: exploreHref({ view: "level", level: "F3" }) },
     { id: "page-cutaway", group: "Pages", label: "Sky Villa Cutaway", hint: "Isometric show residence", keywords: "cutaway isometric sky villa rooms rehan", href: exploreHref({ view: "cutaway", level: "sky-villa-lower" }) },
     { id: "page-inquire", group: "Pages", label: "Private Viewing", hint: "Concierge appointment", keywords: "inquire enquiry contact visit appointment price sheet", href: inquireHref({ intent: "on-site" }) },
   ];

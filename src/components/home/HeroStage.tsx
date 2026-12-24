@@ -166,7 +166,7 @@ export function HeroStage({ moods, defaultMood, stars, plate, children }: HeroSt
   return (
     <section ref={sectionRef} data-tone="navy" aria-labelledby="hero-title" className="relative isolate h-svh min-h-[40rem] overflow-hidden">
       <div ref={plateRef} className="absolute -inset-[4%] will-change-transform" style={{ transform: "scale(1.08)" }}>
-        {plate}
+        <div className="hero-kenburns absolute inset-0">{plate}</div>
 
         {/* Colour grades, one per mood, crossfaded. */}
         {moods.map((m) => (
@@ -195,8 +195,9 @@ export function HeroStage({ moods, defaultMood, stars, plate, children }: HeroSt
       <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full blur-md transition-opacity duration-[1600ms] ease-architectural" style={{ opacity: mood.mist }} />
 
       {/* Legibility scrims: header at the top, headline at the bottom. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-linear-to-b from-navy-deep/60 to-transparent" />
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[70%] bg-linear-to-t from-navy-deep/90 via-navy-deep/35 to-transparent" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-linear-to-b from-navy-deep/65 to-transparent" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[72%] bg-linear-to-t from-navy-deep/92 via-navy-deep/40 to-transparent" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-[60%] bg-linear-to-r from-navy-deep/45 to-transparent max-md:hidden" />
 
       {children}
 

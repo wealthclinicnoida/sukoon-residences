@@ -9,13 +9,13 @@
  * equirectangular panoramas share one set of coordinates.
  *
  * To drop in real 360° photography for a room, set `equirectangularUrl`, e.g.
- *   equirectangularUrl: "/assets/tours/living-pavilion.webp",
+ *   equirectangularUrl: "/assets/tours/<scene-id>.webp",   // a 2:1 equirectangular photo you supply
  * and adjust `panoramaNorthYaw` so the photo's north lines up with the plan.
  */
 import { anglesBetween, rectCentre, type CameraShot, type PlanPoint, type PlanPoint3, type Vec3, type ViewAngles } from "./types";
 import type { CutawayLevelId, LevelId, StudioRoomId, TourSceneId, ZoneId } from "./ids";
 import type { AssetSlotId } from "@/lib/assets";
-import { building, getLevel, skyVillaLower, skyVillaUpper, skyVillaPlate, residentialPlate, slotFootprint, type PlanLevel, type PlanRoom } from "./residences";
+import { building, getLevel, MEZZANINE_HEIGHT_M, skyVillaLower, skyVillaUpper, skyVillaPlate, residentialPlate, slotFootprint, type PlanLevel, type PlanRoom } from "./residences";
 
 /* ------------------------------------------------------------------ */
 /* Mode A: exterior lighting moods                                     */
@@ -104,9 +104,9 @@ export interface IsolationZone {
 
 export const isolationZones: IsolationZone[] = [
   { id: "all", label: "All Levels", levels: building.levels.map((l) => l.id) },
-  ...(["sky-villa", "residences", "wellness-deck", "courtyard"] as const).map((zone) => ({
+  ...(["sky-villa", "residences", "wellness-deck", "basements"] as const).map((zone) => ({
     id: zone,
-    label: { "sky-villa": "Sky Villa", residences: "Residence Floors", "wellness-deck": "Wellness Deck", courtyard: "Courtyard" }[zone],
+    label: { "sky-villa": "F5 · Sky Villas", residences: "F1–F4 · Residences", "wellness-deck": "B1 · Wellness Club", basements: "B2 · Basement" }[zone],
     levels: building.levels.filter((l) => l.zone === zone).map((l) => l.id),
   })),
 ];
@@ -163,62 +163,65 @@ const hotspotSeeds: Omit<ExteriorHotspot, "index" | "shot">[] = [
   {
     id: "living-pavilion",
     label: "Living Pavilion",
-    caption: "Double-height pavilion, Sky Villa",
+    caption: "Double-height pavilion · F5 Sky Villa",
     zone: "sky-villa",
-    position: buildingToWorld(onVilla(villaRoom(skyVillaLower, "living-pavilion")), "L7", 3.2),
+    position: buildingToWorld(onVilla(villaRoom(skyVillaLower, "living-pavilion")), "F5", 3.2),
     action: { kind: "scene", scene: "living-pavilion" },
   },
   {
     id: "master-sanctuary",
     label: "Master Sanctuary",
-    caption: "Upper level of the Sky Villa",
+    caption: "Private mezzanine loft · F5",
     zone: "sky-villa",
-    position: buildingToWorld(onVilla(villaRoom(skyVillaUpper, "master-sanctuary")), "L8", 1.6),
+    position: buildingToWorld(onVilla(villaRoom(skyVillaUpper, "master-sanctuary")), "F5", MEZZANINE_HEIGHT_M + 1.6),
     action: { kind: "cutaway", level: "sky-villa-upper" },
   },
   {
     id: "ridge-deck",
     label: "Ridge Deck",
-    caption: "Private deck facing the Shivalik ridge",
+    caption: "Wrap-around deck over the valley",
     zone: "sky-villa",
-    position: buildingToWorld(onVilla(villaRoom(skyVillaLower, "ridge-deck")), "L7", 1.2),
+    position: buildingToWorld(onVilla(villaRoom(skyVillaLower, "ridge-deck")), "F5", 1.2),
     action: { kind: "scene", scene: "ridge-deck" },
   },
   {
     id: "residences",
     label: "Residence Floors",
-    caption: "Levels 02–06 · four homes per floor",
+    caption: "F1–F4 · four homes per floor",
     zone: "residences",
-    position: buildingToWorld({ x: slotB.x + slotB.w / 2, y: slotB.y + 1 }, "L4", 1.6),
-    action: { kind: "level", level: "L4" },
+    position: buildingToWorld({ x: slotB.x + slotB.w / 2, y: slotB.y + 1 }, "F3", 1.6),
+    action: { kind: "level", level: "F3" },
   },
   {
     id: "wellness-deck",
-    label: "Wellness Deck",
-    caption: "Hydrotherapy pool and yoga deck",
+    label: "Wellness & Spa Club",
+    caption: "B1 · cantilevered hydrotherapy terrace",
     zone: "wellness-deck",
-    position: buildingToWorld({ x: building.plate.width / 2, y: 2 }, "L1", 1.2),
+    position: buildingToWorld({ x: building.plate.width / 2, y: -3.4 }, "B1", 1.2),
     action: { kind: "info" },
   },
   {
-    id: "courtyard",
-    label: "Arrival Courtyard",
-    caption: "Reflection pool and cedar canopy",
-    zone: "courtyard",
-    position: buildingToWorld({ x: building.plate.width / 2, y: -8 }, "L0", 0.4),
+    id: "arrival",
+    label: "Arrival & Parking",
+    caption: "B2 · parking, EV bays, rainwater and plant",
+    zone: "basements",
+    position: buildingToWorld({ x: building.plate.width + 1.5, y: building.plate.depth * 0.45 }, "B2", 1.4),
     action: { kind: "info" },
   },
 ];
 
-/** Hotspots on the north face; fly-to shots approach from the north-north-west. */
+/** Hotspots on the valley (north) face; fly-to shots approach from the north-north-west. */
 export const exteriorHotspots: ExteriorHotspot[] = hotspotSeeds.map((h, i) => ({
   ...h,
   index: i + 1,
-  shot: orbitShot(h.position, 340, h.zone === "courtyard" ? 34 : 26, 14),
+  shot: orbitShot(h.position, h.zone === "basements" ? 30 : 340, h.zone === "basements" ? 30 : 26, h.zone === "wellness-deck" ? 8 : 14),
 }));
 
-/** Opening exterior shot. */
-export const exteriorHomeShot: CameraShot = orbitShot([0, 14, 0], 330, 78, 16);
+/**
+ * Opening exterior shot: low and wide, from across the valley, so the long cantilevered
+ * 2B+5F section reads against the ridge.
+ */
+export const exteriorHomeShot: CameraShot = orbitShot([0, 11, -3], 330, 92, 8);
 
 /* ------------------------------------------------------------------ */
 /* Cutaway: Rehan-style floor picker → isometric rooms                 */
@@ -235,8 +238,8 @@ export interface CutawayLevel {
 
 /** Listed top-first, as in the floor picker. */
 export const cutawayLevels: CutawayLevel[] = [
-  { id: "sky-villa-upper", label: "Upper Level", mood: "Restore", plan: skyVillaUpper, wallHeightM: 3.2 },
-  { id: "sky-villa-lower", label: "Lower Level", mood: "Gather", plan: skyVillaLower, wallHeightM: 3.4 },
+  { id: "sky-villa-upper", label: "Mezzanine Loft", mood: "Restore", plan: skyVillaUpper, wallHeightM: 3.2 },
+  { id: "sky-villa-lower", label: "Main Level", mood: "Gather", plan: skyVillaLower, wallHeightM: 3.4 },
 ];
 
 /* ------------------------------------------------------------------ */

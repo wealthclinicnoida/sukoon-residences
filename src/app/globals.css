@@ -644,6 +644,20 @@ html:not([data-cursor="on"]) .custom-cursor {
 
 /* ---------------- Editorial bands ---------------- */
 
+/* Hero: a slow Ken Burns drift under the JS parallax layer. */
+.hero-kenburns {
+  transform-origin: 62% 42%;
+  animation: hero-kenburns 34s var(--ease-architectural) infinite alternate;
+}
+@keyframes hero-kenburns {
+  from {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.07) translate3d(-1.4%, -0.9%, 0);
+  }
+}
+
 /* Pause band: the plate drifts slower than the page (CSS scroll-driven, no JS). */
 .parallax-plate {
   transform: scale(1.14);
@@ -930,6 +944,7 @@ html:not([data-cursor="on"]) .custom-cursor {
   }
   .intro-rise,
   .parallax-plate,
+  .hero-kenburns,
   .beacon-pulse,
   .beacon-dot::after,
   .explore-fade,

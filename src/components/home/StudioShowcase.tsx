@@ -16,14 +16,14 @@ const themeHref = (id: ThemeId) => studioHref({ room: "living-pavilion", design:
 const before = getTheme("japandi-teak");
 const after = getTheme("wabi-sabi-travertine");
 
-/** Band 6: the Decor Studio teaser on travertine. */
+/** Band 6: the Decor Studio teaser on travertine: one camera, two moods, a draggable divide. */
 export function StudioShowcase() {
   return (
     <section aria-label="Decor Studio" className="bg-travertine text-ink">
       <div className="mx-auto grid max-w-[1600px] gap-16 px-5 py-28 md:px-10 md:py-40 lg:grid-cols-12 lg:gap-10">
         <div className="lg:col-span-4 lg:pt-6">
           <Reveal>
-            <Eyebrow index="04" className="text-taupe-text">
+            <Eyebrow index="05" className="text-taupe-text">
               Decor Studio
             </Eyebrow>
           </Reveal>
@@ -69,11 +69,11 @@ export function StudioShowcase() {
           <BeforeAfter
             before={<ArchitecturalPlate slot="studio-before" fill sizes="(min-width: 1024px) 64vw, 100vw" />}
             after={<ArchitecturalPlate slot="studio-after" fill sizes="(min-width: 1024px) 64vw, 100vw" />}
-            beforeLabel={before.name}
-            afterLabel={after.name}
+            beforeLabel={`${before.name} Mood`}
+            afterLabel={`${after.name} Mood`}
           />
           <figcaption className="spec mt-4 flex flex-wrap justify-between gap-4 text-[11px] text-taupe-text">
-            <span>Living Pavilion · same camera, two themes</span>
+            <span>Representative interior · same camera, two graded moods</span>
             <span>Drag or use the arrow keys to compare</span>
           </figcaption>
         </Reveal>

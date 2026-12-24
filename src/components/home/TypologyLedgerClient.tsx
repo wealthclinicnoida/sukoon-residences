@@ -2,7 +2,7 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Paintbrush, Rotate3d } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { cx } from "@/lib/cx";
 import { formatArea, type AreaUnit } from "@/lib/format";
@@ -20,7 +20,11 @@ export interface LedgerRow {
   total: number;
   href: Route;
   tourHref: Route;
+  studioHref: Route;
 }
+
+const action =
+  "spec inline-flex items-center gap-2 border px-3 py-2 text-[10px] uppercase tracking-[0.16em] transition-colors duration-500";
 
 const cols = "md:grid-cols-[minmax(0,2.3fr)_minmax(0,1.1fr)_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,0.9fr)]";
 const head = "spec text-[10px] uppercase tracking-[0.2em] text-taupe-text";
@@ -86,6 +90,14 @@ export function TypologyLedgerClient({ rows, plates }: { rows: LedgerRow[]; plat
                   <ArrowUpRight className="size-4" strokeWidth={1.25} aria-hidden="true" />
                 </Link>
               </div>
+              <div className="flex gap-2 pb-5 lg:hidden">
+                <Link href={row.tourHref} className={cx(action, "border-hairline text-ink-muted hover:text-ink")} data-cursor="360">
+                  Tour in 360°
+                </Link>
+                <Link href={row.studioHref} className={cx(action, "border-hairline text-ink-muted hover:text-ink")} data-cursor="enter">
+                  Customize
+                </Link>
+              </div>
             </li>
           ))}
         </ul>
@@ -101,9 +113,22 @@ export function TypologyLedgerClient({ rows, plates }: { rows: LedgerRow[]; plat
             ))}
           </div>
           <p className="mt-4 flex items-baseline justify-between gap-6">
-            <span className="font-display text-xl font-light">{current.name}</span>
+            <span className="font-display text-xl font-light">
+              {current.name} <span className="spec text-[11px] text-taupe-text">· {current.levels}</span>
+            </span>
             <span className="text-right text-xs text-ink-muted">{current.tagline}</span>
           </p>
+          <div className="mt-6 flex gap-2">
+            <Link href={current.tourHref} className={cx(action, "border-ink bg-ink text-alabaster hover:bg-ink/85")} data-cursor="360">
+              <Rotate3d className="size-3.5" strokeWidth={1.25} aria-hidden="true" />
+              Tour in 360°
+            </Link>
+            <Link href={current.studioHref} className={cx(action, "border-ink/40 text-ink hover:border-ink")} data-cursor="enter">
+              <Paintbrush className="size-3.5" strokeWidth={1.25} aria-hidden="true" />
+              Customize
+            </Link>
+          </div>
+          <p className="mt-4 text-[11px] text-taupe-text">Representative interior photography, not the project.</p>
         </div>
       </div>
     </div>

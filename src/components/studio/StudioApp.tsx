@@ -33,6 +33,7 @@ import { useSanctuaryStore } from "@/store/useSanctuaryStore";
 import { PauseBrackets } from "@/components/brand/PauseBrackets";
 import { ArchitecturalPlate } from "@/components/plate/ArchitecturalPlate";
 import { cta } from "@/components/ui/cta";
+import { BackdropCredit } from "@/components/explore/ui/BackdropCredit";
 import { eyebrow, panel } from "@/components/explore/ui/styles";
 import { StudioInspector } from "./StudioInspector";
 import { SPLIT_MAX, SPLIT_MIN, useStudioStore } from "./studio-store";
@@ -371,8 +372,11 @@ export function StudioApp() {
           <StageLoader show={!ready && !failure} />
           {compare && !failure && <CompareOverlay />}
 
+          {/* The credit rides above the camera pills in one column, so the two never overlap, and the
+              column already clears the mobile sheet bar (max-lg:bottom-[4.5rem]). */}
           {!failure && (
-            <div className="pointer-events-none absolute inset-x-4 bottom-4 z-20 flex justify-center max-lg:bottom-[4.5rem] sm:inset-x-6 lg:bottom-6">
+            <div className="pointer-events-none absolute inset-x-4 bottom-4 z-20 flex flex-col items-center gap-2 max-lg:bottom-[4.5rem] sm:inset-x-6 lg:bottom-6">
+              <BackdropCredit className="text-center max-sm:max-w-[15rem]" />
               <CameraBar />
             </div>
           )}

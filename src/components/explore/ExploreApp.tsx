@@ -4,8 +4,8 @@
  * /explore: one WebGL stage plus DOM chrome, driven entirely by the URL.
  *
  *   /explore                      exterior orbit (Mode A)
- *   ?level=L4                     floor plate over the exterior, floor isolated
- *   ?unit=402                     unit card + dimensioned plan
+ *   ?level=F3                     floor plate over the exterior, floor isolated
+ *   ?unit=302                     unit card + dimensioned plan
  *   ?cutaway=sky-villa-lower      isometric cutaway of the show residence
  *   ?scene=living-pavilion        room-by-room 360° tour (Mode B)
  *
@@ -26,7 +26,6 @@ import type { TourSceneId } from "@/data/ids";
 import { getLevel, getUnit } from "@/data/residences";
 import { cutawayLevels, getTourScene, guidedTourOrder, tourScenes } from "@/data/tours";
 import type { AssetSlotId } from "@/lib/assets";
-import { formatLevel } from "@/lib/format";
 import { usePrefersReducedMotion } from "@/lib/hooks";
 import { parseExploreParams } from "@/lib/route-params";
 import { exploreHref, type ExploreState } from "@/lib/routes";
@@ -43,6 +42,7 @@ import { LevelRail } from "./panels/LevelRail";
 import { TourHud } from "./panels/TourHud";
 import { UnitCard } from "./panels/UnitCard";
 import { modeOf, stageKey, type ExploreMode } from "./stage-key";
+import { BackdropCredit } from "./ui/BackdropCredit";
 import { eyebrow, panel, type Go } from "./ui/styles";
 
 const ExploreStage = dynamic(() => import("./ExploreStage"), { ssr: false });
@@ -62,7 +62,7 @@ function describe(state: ExploreState): { announce: string; stage: string } {
     case "exterior":
       return { announce: "Exterior view of Sukoon Residences", stage: `3D model of Sukoon Residences. ${orbit}` };
     case "level":
-      return { announce: `Level ${formatLevel(getLevel(state.level).index)} floor plate`, stage: `3D model with level ${formatLevel(getLevel(state.level).index)} isolated. ${orbit}` };
+      return { announce: `${state.level} · ${getLevel(state.level).label} floor plate`, stage: `3D model with ${state.level} isolated. ${orbit}` };
     case "unit": {
       const unit = getUnit(state.unitId);
       return { announce: `Residence ${unit?.code ?? ""}`, stage: `3D model with residence ${unit?.code ?? ""}'s level isolated. ${orbit}` };
@@ -301,6 +301,9 @@ export function ExploreApp() {
               </div>
             </div>
 
+            {/* Clear of the controls (bottom-left) and, with a panel open, below the level rail. */}
+            {!failure && <BackdropCredit className={cx("absolute right-6 bottom-6", panelOpen ? "max-w-[14rem] max-lg:hidden" : "max-md:hidden")} />}
+
             {panelOpen && (
               <div className="pointer-events-none absolute inset-x-0 bottom-0 flex max-h-[64svh] flex-col lg:inset-x-auto lg:top-[88px] lg:right-[16.5rem] lg:bottom-6 lg:max-h-none lg:w-[26rem]">
                 {state.view === "level" ? (
@@ -314,12 +317,20 @@ export function ExploreApp() {
         )}
 
         {state.view === "cutaway" && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex max-h-[46svh] flex-col md:inset-x-auto md:top-[140px] md:bottom-6 md:left-6 md:max-h-none md:w-[22rem]">
-            <CutawayPanel level={state.level} go={go} />
-          </div>
+          <>
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex max-h-[46svh] flex-col md:inset-x-auto md:top-[140px] md:bottom-6 md:left-6 md:max-h-none md:w-[22rem]">
+              <CutawayPanel level={state.level} go={go} />
+            </div>
+            {/* The panel is the left column from tablets up, so the bottom-right corner is clear. */}
+            {!failure && <BackdropCredit className="absolute right-6 bottom-6 max-md:hidden" />}
+          </>
         )}
 
-        {state.view === "scene" && <TourHud sceneId={state.scene} go={go} />}
+        {/* Scene mode stacks its desktop credit above the room strip (TourHud). */}
+        {state.view === "scene" && <TourHud sceneId={state.scene} go={go} credit={!failure} />}
+
+        {/* Phones and small tablets: under the view tabs, where no panel, rail or strip reaches. */}
+        {!failure && <BackdropCredit className={cx("absolute top-[136px] left-4 max-w-[15rem]", mode === "exterior" && panelOpen ? "lg:hidden" : "md:hidden")} />}
       </div>
 
       <p className="sr-only" aria-live="polite">

@@ -1,7 +1,7 @@
 /**
  * Compact, versioned share codes for Decor Studio designs.
  *
- *   1.LJ.tfcslj.9.a27.402
+ *   1.LJ.tfcslj.9.a27.302
  *   │ ││ ││││││ │ │└┴─ kelvin ÷ 100     └── optional unit id
  *   │ ││ ││││││ │ └─── time of day code
  *   │ ││ ││││││ └───── accent bitmask (hex)

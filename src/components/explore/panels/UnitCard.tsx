@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { standardConfig } from "@/data/customizer";
 import { getLevel, getTypology, getUnit, inventoryNote, plateForLevel } from "@/data/residences";
-import { formatArea, formatBearing, formatCrore, formatLevel, formatMetres, type AreaUnit } from "@/lib/format";
+import { formatArea, formatBearing, formatCrore, formatMetres, type AreaUnit } from "@/lib/format";
 import { encodeDesign } from "@/lib/design-code";
 import { inquireHref, studioHref } from "@/lib/routes";
 import { cx } from "@/lib/cx";
@@ -53,7 +53,7 @@ export function UnitCard({ unitId, go }: { unitId: string; go: Go }) {
       <header className="border-b border-hairline-dark px-5 pt-4 pb-4">
         <button type="button" className={quietLink} onClick={() => go({ view: "level", level: unit.levelId })}>
           <ArrowLeft className="size-3.5" strokeWidth={1.25} aria-hidden="true" />
-          Level {formatLevel(level.index)} floor plate
+          {level.id} · {level.label} floor plate
         </button>
         <div className="mt-4 flex items-start justify-between gap-4">
           <div>
@@ -81,7 +81,7 @@ export function UnitCard({ unitId, go }: { unitId: string; go: Go }) {
             <div role="group" aria-label="Plan level" className="flex gap-1">
               {t.plans.map((p, i) => (
                 <button key={p.id} type="button" className={chip} aria-pressed={planIndex === i} onClick={() => setPlanIndex(i)}>
-                  {p.label.replace(" Level", "")}
+                  {p.id === "sky-villa-upper" ? "Mezzanine" : p.label.replace(" Level", "")}
                 </button>
               ))}
             </div>
@@ -115,6 +115,7 @@ export function UnitCard({ unitId, go }: { unitId: string; go: Go }) {
 
         <div className="space-y-2 px-5 pt-5 pb-6 text-[11px] leading-relaxed text-stone-muted">
           {showResidence && <p>The 360° tour walks the Sky Villa show residence; finishes and joinery are shared across every typology.</p>}
+          {!showResidence && <p>F5 penthouse: a main level and a private mezzanine loft within the penthouse roof volume. Indicative, pending the architect&rsquo;s sections.</p>}
           <p>*Super built-up area is indicative (carpet area × loading). {inventoryNote.note}</p>
         </div>
       </div>

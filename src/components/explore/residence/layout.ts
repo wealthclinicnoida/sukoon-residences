@@ -1,5 +1,5 @@
 /**
- * Show residence (Sky Villa duplex) as buildable geometry, derived from the plan
+ * Show residence (Sky Villa: F5 main level plus mezzanine loft) as buildable geometry, derived from the plan
  * rectangles in src/data/residences.ts. World space for interiors uses plan
  * coordinates directly: world x = plan x (east), world z = plan y (south), y up.
  *

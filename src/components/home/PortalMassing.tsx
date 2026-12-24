@@ -4,11 +4,12 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { groundAt, VALLEY_FLOOR } from "@/lib/site-terrain";
 import { palette } from "@/lib/tokens";
 
 export interface MassingLevel {
   id: string;
-  use: "courtyard" | "wellness" | "residential" | "sky-villa";
+  use: "basement" | "wellness" | "residential" | "sky-villa";
   elevation: number;
   height: number;
 }
@@ -34,17 +35,24 @@ interface PortalMassingProps {
   onReady: (ready: boolean) => void;
 }
 
-/** Footprint per level use: plinth wider, wellness recessed, sky villas set back. */
-function footprint(use: MassingLevel["use"], w: number, d: number): [number, number, number] {
+type Box = [w: number, d: number, dz: number];
+
+/**
+ * Slab and enclosure per level use, in the language of the /explore model: a solid plinth
+ * (B2), a glazed spa set back behind a terrace cantilevered nine metres toward the valley
+ * (B1), long slabs running past the end walls with deep north decks (F1–F4), and the Sky
+ * Villa level with wrap-around decks under a deep roof (F5).
+ */
+function volumes(use: MassingLevel["use"], w: number, d: number): { slab: Box; pane: Box; solid: boolean; terrace?: Box } {
   switch (use) {
-    case "courtyard":
-      return [w * 1.18, d * 1.22, 0];
+    case "basement":
+      return { slab: [w, d, 0], pane: [w, d, 0], solid: true };
     case "wellness":
-      return [w * 0.92, d * 0.9, 0];
+      return { slab: [w, d, 0], pane: [w - 2.4, d - 2.4, 1.2], solid: false, terrace: [28, 9.8, -d / 2 - 3.7] };
     case "residential":
-      return [w, d, 0];
+      return { slab: [w + 4.4, d + 2.6, -1.3], pane: [w - 0.6, d - 4, -0.2], solid: false };
     case "sky-villa":
-      return [w * 0.78, d * 0.82, -d * 0.06];
+      return { slab: [w + 2.8, d + 2.4, -1.2], pane: [w - 1, d * 0.62, -d * 0.18], solid: false };
   }
 }
 
@@ -76,9 +84,9 @@ export function PortalMassing({ massing, hotspots, onReady }: PortalMassingProps
     host.prepend(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.Fog(palette.navyDeep, 90, 210);
-    const camera = new THREE.PerspectiveCamera(30, 1, 1, 500);
-    const target = new THREE.Vector3(0, 13, 0);
+    scene.fog = new THREE.Fog(palette.navyDeep, 120, 280);
+    const camera = new THREE.PerspectiveCamera(30, 1, 1, 900);
+    const target = new THREE.Vector3(0, 10, -6);
 
     scene.add(new THREE.HemisphereLight("#9FB2C6", palette.navyDeep, 1.1));
     const sun = new THREE.DirectionalLight("#F6C9A0", 2.4);
@@ -101,31 +109,40 @@ export function PortalMassing({ massing, hotspots, onReady }: PortalMassingProps
     const slabT = 0.45;
     const finsPerLevel: { x: number; y: number; z: number; h: number }[] = [];
 
+    const concrete = track(new THREE.MeshStandardMaterial({ color: "#8E8A80", roughness: 0.95 }));
+    const water = track(new THREE.MeshStandardMaterial({ color: "#3D5E66", roughness: 0.15, emissive: "#3D5E66", emissiveIntensity: 0.25 }));
+    const addBox = (mat: THREE.Material, [w, d, dz]: Box, y0: number, h: number) => {
+      const mesh = new THREE.Mesh(unitBox, mat);
+      mesh.scale.set(w, h, d);
+      mesh.position.set(0, y0 + h / 2, dz);
+      model.add(mesh);
+    };
+
     for (const level of massing.levels) {
-      const [w, d, dz] = footprint(level.use, massing.width, massing.depth);
-      const slab = new THREE.Mesh(unitBox, stone);
-      slab.scale.set(w, slabT, d);
-      slab.position.set(0, level.elevation + slabT / 2, dz);
-      model.add(slab);
-
-      const inset = level.use === "courtyard" ? 3 : 1.2;
+      const v = volumes(level.use, massing.width, massing.depth);
       const glassH = level.height - slabT;
-      const pane = new THREE.Mesh(unitBox, level.use === "courtyard" ? stone : glass);
-      pane.scale.set(w - inset * 2, glassH, d - inset * 2);
-      pane.position.set(0, level.elevation + slabT + glassH / 2, dz);
-      model.add(pane);
-
+      if (v.solid) {
+        // The plinth runs down into the slope.
+        addBox(concrete, v.slab, level.elevation - 3, level.height + 3);
+        continue;
+      }
+      addBox(stone, v.slab, level.elevation, slabT);
+      addBox(glass, v.pane, level.elevation + slabT, glassH);
+      if (v.terrace) {
+        addBox(stone, v.terrace, level.elevation - 0.75, 0.75);
+        addBox(water, [26, 5, v.terrace[2] - 2], level.elevation, 0.06);
+      }
       if (level.use === "residential" || level.use === "sky-villa") {
-        for (let x = -w / 2 + 1.6; x < w / 2 - 1; x += 2.4) {
-          finsPerLevel.push({ x, y: level.elevation + slabT + glassH / 2, z: dz - d / 2 + 0.35, h: glassH });
+        const [pw, pd, pdz] = v.pane;
+        for (let x = -pw / 2 + 1.6; x < pw / 2 - 1; x += 2.4) {
+          finsPerLevel.push({ x, y: level.elevation + slabT + glassH / 2, z: pdz - pd / 2 - 0.35, h: glassH });
         }
       }
     }
     const top = massing.levels[massing.levels.length - 1];
-    const [rw, rd, rdz] = footprint(top.use, massing.width, massing.depth);
     const roof = new THREE.Mesh(unitBox, stone);
-    roof.scale.set(rw + 1.2, 0.6, rd + 1.2);
-    roof.position.set(0, top.elevation + top.height + 0.3, rdz);
+    roof.scale.set(massing.width + 3.6, 0.6, massing.depth * 0.72);
+    roof.position.set(0, top.elevation + top.height + 0.3, -massing.depth * 0.18 - 1.6);
     model.add(roof);
 
     const fins = new THREE.InstancedMesh(unitBox, timber, finsPerLevel.length);
@@ -137,18 +154,25 @@ export function PortalMassing({ massing, hotspots, onReady }: PortalMassingProps
     model.add(fins);
     track(fins);
 
-    const groundGeo = track(new THREE.PlaneGeometry(600, 600));
-    const groundMat = track(new THREE.MeshStandardMaterial({ color: palette.navyPanel, roughness: 1 }));
-    const ground = new THREE.Mesh(groundGeo, groundMat);
-    ground.rotation.x = -Math.PI / 2;
-    scene.add(ground);
-    const grid = new THREE.GridHelper(240, 40, palette.bronze, palette.bronze);
-    (grid.material as THREE.Material).transparent = true;
-    (grid.material as THREE.Material).opacity = 0.12;
-    grid.position.y = 0.01;
-    scene.add(grid);
-    track(grid.geometry);
-    track(grid.material as THREE.Material);
+    // The ridge the building is stepped into, with a bronze survey mesh over it.
+    const terrain = (size: number, segments: number, lift: number) => {
+      const g = track(new THREE.PlaneGeometry(size, size, segments, segments));
+      g.rotateX(-Math.PI / 2);
+      g.translate(0, 0, -40);
+      const pos = g.getAttribute("position") as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) pos.setY(i, groundAt(pos.getX(i), pos.getZ(i)) + lift);
+      g.computeVertexNormals();
+      return g;
+    };
+    const groundMat = track(new THREE.MeshStandardMaterial({ color: palette.navyPanel, roughness: 1, flatShading: true }));
+    scene.add(new THREE.Mesh(terrain(320, 160, 0), groundMat));
+    const meshMat = track(new THREE.MeshBasicMaterial({ color: palette.bronze, wireframe: true, transparent: true, opacity: 0.13 }));
+    scene.add(new THREE.Mesh(terrain(320, 48, 0.08), meshMat));
+    const valleyGeo = track(new THREE.PlaneGeometry(1200, 1200));
+    const valley = new THREE.Mesh(valleyGeo, groundMat);
+    valley.rotation.x = -Math.PI / 2;
+    valley.position.y = VALLEY_FLOOR - 0.5;
+    scene.add(valley);
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const projected = new THREE.Vector3();
@@ -158,8 +182,8 @@ export function PortalMassing({ massing, hotspots, onReady }: PortalMassingProps
     const place = (t: number) => {
       // A slow sway around the north-north-west view rather than a full spin.
       const bearing = ((330 + (reduced ? 0 : Math.sin(t * 0.08) * 24)) * Math.PI) / 180;
-      const elev = (15 * Math.PI) / 180;
-      const dist = 98;
+      const elev = (12 * Math.PI) / 180;
+      const dist = 112;
       const flat = Math.cos(elev) * dist;
       camera.position.set(target.x + Math.sin(bearing) * flat, target.y + Math.sin(elev) * dist, target.z - Math.cos(bearing) * flat);
       camera.lookAt(target);

@@ -111,7 +111,7 @@ export async function downloadDossier({ design, shareUrl }: DossierInput): Promi
   text(project.wordmark.secondary, lockupX, 27.5, { charSpace: 2.1 });
   doc.setFontSize(7.5);
   doc.setTextColor("#C9C3B6");
-  text(`${project.positioning} · ${project.city}`, lockupX, 35, { charSpace: 0.6 });
+  text(`${project.positioning} · ${project.locality} · ${project.city}`, lockupX, 35, { charSpace: 0.6 });
 
   doc.setTextColor(BRONZE);
   doc.setFontSize(7.5);

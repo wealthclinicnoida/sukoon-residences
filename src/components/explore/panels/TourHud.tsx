@@ -18,6 +18,7 @@ import { studioHref } from "@/lib/routes";
 import { cx } from "@/lib/cx";
 import { useExploreStore } from "../explore-store";
 import { planFor, tourRooms } from "../residence/layout";
+import { BackdropCredit } from "../ui/BackdropCredit";
 import { PlanSvg } from "../ui/plans";
 import { eyebrow, iconButton, panel, type Go } from "../ui/styles";
 
@@ -248,7 +249,7 @@ function RoomStrip({ current, go }: { current: TourSceneId; go: Go }) {
 
 /* ---------------- Layout ---------------- */
 
-export function TourHud({ sceneId, go }: { sceneId: TourSceneId; go: Go }) {
+export function TourHud({ sceneId, go, credit = true }: { sceneId: TourSceneId; go: Go; credit?: boolean }) {
   const scene = getTourScene(sceneId);
   const pinOpen = useExploreStore((s) => scene.pins.some((p) => p.id === s.pin));
   return (
@@ -273,14 +274,13 @@ export function TourHud({ sceneId, go }: { sceneId: TourSceneId; go: Go }) {
         <PinCallout scene={scene} />
       </div>
 
-      {/* Right-aligned from tablets up so it never runs under the room card on short screens. */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-4 sm:bottom-6 md:justify-end md:px-6">
+      {/* Right-aligned from tablets up so it never runs under the room card on short screens.
+          The hint and the backdrop credit stack above the strip, so they can never overlap it. */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-4 flex flex-col items-center gap-2 px-4 sm:bottom-6 md:items-end md:px-6">
+        <p className="spec pointer-events-none hidden text-[10px] text-stone-muted xl:block">Drag to look · Scroll or pinch to zoom · Arrow keys and + / −</p>
+        {credit && <BackdropCredit className={cx("text-right max-md:hidden", pinOpen && "invisible")} />}
         <RoomStrip current={sceneId} go={go} />
       </div>
-
-      <p className="spec pointer-events-none absolute right-6 bottom-[9.75rem] hidden text-[10px] text-stone-muted xl:block">
-        Drag to look · Scroll or pinch to zoom · Arrow keys and + / −
-      </p>
     </>
   );
 }

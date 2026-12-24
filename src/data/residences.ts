@@ -9,7 +9,7 @@
  * quoted area can never disagree.
  *
  * ALL areas, prices, statuses and levels are DEMO PLACEHOLDERS awaiting the client's
- * approved drawings and price sheet.
+ * approved drawings and price sheet. Building configuration: 2B+5F (see `building`).
  */
 import type { AssetSlotId } from "@/lib/assets";
 import { sqmToSqft } from "@/lib/format";
@@ -145,10 +145,19 @@ const ridgePlan: PlanLevel = {
   ],
 };
 
-/** The Sky Villa duplex is also the show residence every 360° tour scene sits in. */
+/**
+ * The Sky Villa Penthouse is also the show residence every 360° tour scene sits in.
+ *
+ * ASSUMPTION (Phase 4.5, pending the architect's sections): the building is 2B+5F, so the
+ * penthouse is not a two-floor duplex. Each F5 Sky Villa is a Main Level plus a Private
+ * Mezzanine Loft held inside the tall F5 roof volume (≈ 6.8 m floor-to-roof). The loft sits
+ * 3.4 m above the main floor and overlooks the double-height living pavilion. The plan ids
+ * "sky-villa-lower" / "sky-villa-upper" are kept because they appear in shared URLs
+ * (`/explore?cutaway=sky-villa-lower`).
+ */
 export const skyVillaLower: PlanLevel = {
   id: "sky-villa-lower",
-  label: "Lower Level",
+  label: "Main Level",
   width: 17.0,
   depth: 14.0,
   rooms: [
@@ -167,7 +176,7 @@ export const skyVillaLower: PlanLevel = {
 
 export const skyVillaUpper: PlanLevel = {
   id: "sky-villa-upper",
-  label: "Upper Level",
+  label: "Private Mezzanine Loft",
   width: 17.0,
   depth: 14.0,
   rooms: [
@@ -247,8 +256,8 @@ export const typologies: Typology[] = [
     name: "Forest Suite",
     bhkLabel: "2 BHK",
     filter: "2bhk",
-    tagline: "A canopy-level retreat that opens to the sal forest.",
-    description: "Two bedrooms arranged around a single generous living room, with a full-width deck facing the forest canopy.",
+    tagline: "A canopy-level retreat that opens to the hillside forest.",
+    description: "Two bedrooms arranged around a single generous living room, with a full-width deck facing the pine and oak canopy of the slope.",
     bedrooms: 2,
     bathrooms: 2,
     powderRoom: true,
@@ -304,8 +313,8 @@ export const typologies: Typology[] = [
     name: "Sky Villa Penthouse",
     bhkLabel: "Sky Villa",
     filter: "sky-villa",
-    tagline: "A two-level villa in the sky, with a double-height living pavilion.",
-    description: "The show residence. A double-height pavilion, a culinary atelier and the ridge deck below; the master sanctuary, spa bath and meditation alcove above.",
+    tagline: "The Floor 05 penthouse, with a private mezzanine loft above a double-height pavilion.",
+    description: "The show residence. On the main level, a double-height living pavilion, a culinary atelier and a wrap-around valley deck; on the private mezzanine loft within the penthouse roof volume, the master sanctuary, spa bath and meditation alcove.",
     bedrooms: 2,
     bathrooms: 2,
     powderRoom: true,
@@ -316,7 +325,7 @@ export const typologies: Typology[] = [
     tourEntry: "living-pavilion",
     studioRoom: "living-pavilion",
     previewPlate: "typology-sky-villa",
-    highlights: ["Double-height living pavilion", "Two private terraces", "Private lift"],
+    highlights: ["Double-height living pavilion", "Wrap-around valley decks", "Private mezzanine loft"],
   }),
 ];
 
@@ -332,37 +341,50 @@ export function getTypology(id: TypologyId): Typology {
 /* Building and levels                                                 */
 /* ------------------------------------------------------------------ */
 
-export type LevelUse = "courtyard" | "wellness" | "residential" | "sky-villa";
+export type LevelUse = "basement" | "wellness" | "residential" | "sky-villa";
 
 export interface BuildingLevel {
   id: LevelId;
+  /** −2, −1 for basements; 1–5 for floors. Unit numbers use it (F3 → 301). */
   index: number;
+  /** Short name, e.g. "Floor 03", "Basement 02". */
   label: string;
+  /** What the level holds, one line. */
+  summary: string;
   use: LevelUse;
   /** Exterior isolation group. */
   zone: Exclude<ZoneId, "all">;
-  /** Finished floor level above the courtyard, metres. */
+  /** Finished floor level above the B2 slab, metres. Indicative. */
   elevationM: number;
   floorToFloorM: number;
 }
 
+/**
+ * 2B+5F hillside section (indicative, pending the architect's sections):
+ * B2 is buried on the uphill side; B1 daylights onto the valley and carries the arrival lobby
+ * and the Wellness & Spa Club with its cantilevered hydrotherapy terrace; F1–F4 hold four homes
+ * each with deep view decks; F5 holds two Sky Villa Penthouses, each with a mezzanine loft
+ * inside the tall roof volume.
+ */
 export const building = {
   id: "sukoon",
   name: "Sukoon",
   /** Residential floor-plate footprint, metres (plan space). */
   plate: { width: 34.4, depth: 26.0 },
+  configuration: "2B + 5F",
   levels: [
-    { id: "L0", index: 0, label: "Arrival Courtyard", use: "courtyard", zone: "courtyard", elevationM: 0, floorToFloorM: 4.5 },
-    { id: "L1", index: 1, label: "Wellness Deck", use: "wellness", zone: "wellness-deck", elevationM: 4.5, floorToFloorM: 4.2 },
-    { id: "L2", index: 2, label: "Level 02", use: "residential", zone: "residences", elevationM: 8.7, floorToFloorM: 3.4 },
-    { id: "L3", index: 3, label: "Level 03", use: "residential", zone: "residences", elevationM: 12.1, floorToFloorM: 3.4 },
-    { id: "L4", index: 4, label: "Level 04", use: "residential", zone: "residences", elevationM: 15.5, floorToFloorM: 3.4 },
-    { id: "L5", index: 5, label: "Level 05", use: "residential", zone: "residences", elevationM: 18.9, floorToFloorM: 3.4 },
-    { id: "L6", index: 6, label: "Level 06", use: "residential", zone: "residences", elevationM: 22.3, floorToFloorM: 3.4 },
-    { id: "L7", index: 7, label: "Sky Villa · Lower", use: "sky-villa", zone: "sky-villa", elevationM: 25.7, floorToFloorM: 3.6 },
-    { id: "L8", index: 8, label: "Sky Villa · Upper", use: "sky-villa", zone: "sky-villa", elevationM: 29.3, floorToFloorM: 3.4 },
+    { id: "B2", index: -2, label: "Basement 02", summary: "Parking, EV bays, rainwater tanks and plant", use: "basement", zone: "basements", elevationM: 0, floorToFloorM: 3.8 },
+    { id: "B1", index: -1, label: "Basement 01", summary: "Arrival lobby, Wellness & Spa Club, hydrotherapy terrace", use: "wellness", zone: "wellness-deck", elevationM: 3.8, floorToFloorM: 4.8 },
+    { id: "F1", index: 1, label: "Floor 01", summary: "Four residences with deep view decks", use: "residential", zone: "residences", elevationM: 8.6, floorToFloorM: 3.5 },
+    { id: "F2", index: 2, label: "Floor 02", summary: "Four residences with deep view decks", use: "residential", zone: "residences", elevationM: 12.1, floorToFloorM: 3.5 },
+    { id: "F3", index: 3, label: "Floor 03", summary: "Four residences with deep view decks", use: "residential", zone: "residences", elevationM: 15.6, floorToFloorM: 3.5 },
+    { id: "F4", index: 4, label: "Floor 04", summary: "Four residences with deep view decks", use: "residential", zone: "residences", elevationM: 19.1, floorToFloorM: 3.5 },
+    { id: "F5", index: 5, label: "Floor 05", summary: "Two Sky Villa Penthouses with mezzanine lofts and wrap-around decks", use: "sky-villa", zone: "sky-villa", elevationM: 22.6, floorToFloorM: 6.8 },
   ] satisfies BuildingLevel[],
 };
+
+/** Height of the Sky Villa mezzanine loft above the F5 main floor, metres. */
+export const MEZZANINE_HEIGHT_M = 3.4;
 
 export function getLevel(id: LevelId): BuildingLevel {
   const level = building.levels.find((l) => l.id === id);
@@ -407,10 +429,10 @@ export const residentialPlate: FloorPlate = {
   width: 34.4,
   depth: 26.0,
   slots: [
-    { slot: "A", typology: "riverfront-sanctuary", origin: { x: 0, y: 0 }, rotation: 0, facing: 350, view: "Ganga & Ridge", viewPremium: 0.04 },
-    { slot: "B", typology: "ridge-residence", origin: { x: 18.0, y: 0 }, rotation: 0, facing: 20, view: "Shivalik Ridge", viewPremium: 0.06 },
-    { slot: "C", typology: "forest-suite", origin: { x: 0, y: 14.4 }, rotation: 180, facing: 190, view: "Forest Canopy", viewPremium: 0 },
-    { slot: "D", typology: "riverfront-sanctuary", origin: { x: 20.4, y: 14.4 }, rotation: 180, facing: 160, view: "Ganga Valley", viewPremium: 0.03 },
+    { slot: "A", typology: "riverfront-sanctuary", origin: { x: 0, y: 0 }, rotation: 0, facing: 350, view: "Valley & Ganga", viewPremium: 0.05 },
+    { slot: "B", typology: "ridge-residence", origin: { x: 18.0, y: 0 }, rotation: 0, facing: 20, view: "Valley & Himalayan Ridge", viewPremium: 0.06 },
+    { slot: "C", typology: "forest-suite", origin: { x: 0, y: 14.4 }, rotation: 180, facing: 190, view: "Hillside Forest", viewPremium: 0 },
+    { slot: "D", typology: "riverfront-sanctuary", origin: { x: 20.4, y: 14.4 }, rotation: 180, facing: 160, view: "Forest & Side Valley", viewPremium: 0.02 },
   ],
   features: [
     { label: "Lift & Stair Core", kind: "core", rect: { x: 14.0, y: 0, w: 4.0, d: 12.8 } },
@@ -423,10 +445,10 @@ export const skyVillaPlate: FloorPlate = {
   width: 34.4,
   depth: 26.0,
   slots: [
-    { slot: "A", typology: "sky-villa", origin: { x: 0, y: 0 }, rotation: 0, facing: 350, view: "Ganga & Ridge", viewPremium: 0 },
-    { slot: "B", typology: "sky-villa", origin: { x: 17.4, y: 0 }, rotation: 0, facing: 20, view: "Shivalik Ridge", viewPremium: 0.03 },
+    { slot: "A", typology: "sky-villa", origin: { x: 0, y: 0 }, rotation: 0, facing: 350, view: "Valley Panorama", viewPremium: 0 },
+    { slot: "B", typology: "sky-villa", origin: { x: 17.4, y: 0 }, rotation: 0, facing: 20, view: "Valley & Himalayan Ridge", viewPremium: 0.03 },
   ],
-  features: [{ label: "Roof Garden", kind: "garden", rect: { x: 0, y: 14.0, w: 34.4, d: 12.0 } }],
+  features: [{ label: "Wrap-around Decks & Roof Garden", kind: "garden", rect: { x: 0, y: 14.0, w: 34.4, d: 12.0 } }],
 };
 
 export function plateForLevel(levelId: LevelId): FloorPlate | null {
@@ -457,7 +479,7 @@ export const UNIT_STATUS_LABELS: Record<UnitStatus, string> = {
 
 export interface Unit {
   id: string;
-  /** Display code, e.g. "402" or "SV-701". */
+  /** Display code, e.g. "302" or "PH-502". */
   code: string;
   levelId: LevelId;
   slot: SlotId;
@@ -471,12 +493,11 @@ export interface Unit {
 
 /** Demo status per slot (A–D), top level first. A available, R reserved, P private release, S sold. */
 const STATUS_SEED: Partial<Record<LevelId, string>> = {
-  L7: "PA",
-  L6: "APAR",
-  L5: "AASA",
-  L4: "RAAP",
-  L3: "SARA",
-  L2: "ASAA",
+  F5: "PA",
+  F4: "APAR",
+  F3: "AASA",
+  F2: "RAAP",
+  F1: "SARA",
 };
 
 const STATUS_CODE: Record<string, UnitStatus> = { A: "available", R: "reserved", P: "private-release", S: "sold" };
@@ -486,17 +507,17 @@ const LAKH = 1_00_000;
 function buildInventory(): Unit[] {
   const units: Unit[] = [];
   for (const level of building.levels) {
-    // Sky villas are duplexes: they are listed once, on their lower level.
-    if (level.use !== "residential" && level.id !== "L7") continue;
+    // Homes sit on F1–F5 only; B1 and B2 hold the club, arrival and services.
+    if (level.use !== "residential" && level.use !== "sky-villa") continue;
     const plate = plateForLevel(level.id);
     const seed = STATUS_SEED[level.id];
     if (!plate || !seed) continue;
     plate.slots.forEach((slot, i) => {
       const t = getTypology(slot.typology);
-      const floorPremium = level.use === "residential" ? (level.index - 2) * FLOOR_PREMIUM_PER_LEVEL : 0;
+      const floorPremium = level.use === "residential" ? (level.index - 1) * FLOOR_PREMIUM_PER_LEVEL : 0;
       const price = t.basePriceInr * (1 + floorPremium) * (1 + slot.viewPremium);
       const number = `${level.index}0${i + 1}`;
-      const code = level.use === "sky-villa" ? `SV-${number}` : number;
+      const code = level.use === "sky-villa" ? `PH-${number}` : number;
       units.push({
         id: code.toLowerCase(),
         code,
@@ -546,7 +567,7 @@ export function availabilityOf(list: Unit[]): Availability {
 
 export const levelAvailability = (levelId: LevelId) => availabilityOf(unitsOnLevel(levelId));
 
-/** Levels that hold homes, top first (for the level list). Sky villas list on L7. */
+/** Levels that hold homes, top first (for the level list): F5 penthouses, then F4–F1. */
 export const residentialLevels = building.levels.filter((l) => unitsOnLevel(l.id).length > 0).reverse();
 
 export function typologyUnits(id: TypologyId): Unit[] {
@@ -558,10 +579,25 @@ export function typologyPriceRange(id: TypologyId): [number, number] {
   return [Math.min(...prices), Math.max(...prices)];
 }
 
-export function typologyLevelRange(id: TypologyId): [number, number] {
-  const idx = typologyUnits(id).map((u) => getLevel(u.levelId).index);
-  return [Math.min(...idx), Math.max(...idx)];
+export function typologyLevelRange(id: TypologyId): [LevelId, LevelId] {
+  const levels = typologyUnits(id)
+    .map((u) => getLevel(u.levelId))
+    .sort((a, b) => a.index - b.index);
+  return [levels[0].id, levels[levels.length - 1].id];
 }
+
+/** "F1–F4", or "F5" when a typology sits on one floor. */
+export function typologyLevelSpan(id: TypologyId): string {
+  const [from, to] = typologyLevelRange(id);
+  return from === to ? from : `${from}–${to}`;
+}
+
+/** Counts for copy, computed so the text always matches the demo inventory. */
+export const inventorySummary = {
+  homes: units.length,
+  residences: units.filter((u) => getLevel(u.levelId).use === "residential").length,
+  penthouses: units.filter((u) => getLevel(u.levelId).use === "sky-villa").length,
+};
 
 export const inventoryNote = {
   placeholder: true,

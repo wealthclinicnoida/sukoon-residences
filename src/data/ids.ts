@@ -20,11 +20,12 @@ export type StudioRoomId = (typeof STUDIO_ROOM_IDS)[number];
 export const TYPOLOGY_IDS = ["forest-suite", "riverfront-sanctuary", "ridge-residence", "sky-villa"] as const;
 export type TypologyId = (typeof TYPOLOGY_IDS)[number];
 
-export const LEVEL_IDS = ["L0", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8"] as const;
+/** 2 basements + 5 floors (2B+5F), bottom to top. B1 daylights onto the valley side of the slope. */
+export const LEVEL_IDS = ["B2", "B1", "F1", "F2", "F3", "F4", "F5"] as const;
 export type LevelId = (typeof LEVEL_IDS)[number];
 
-/** Exterior floor-isolation groups. */
-export const ZONE_IDS = ["all", "sky-villa", "residences", "wellness-deck", "courtyard"] as const;
+/** Exterior floor-isolation groups: F5 sky villas, F1–F4 residences, B1 wellness club, B2 basement. */
+export const ZONE_IDS = ["all", "sky-villa", "residences", "wellness-deck", "basements"] as const;
 export type ZoneId = (typeof ZONE_IDS)[number];
 
 /** Show-residence levels available in the isometric cutaway. */

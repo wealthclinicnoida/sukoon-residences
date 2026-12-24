@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { LevelId } from "@/data/ids";
 import { availabilityOf, getLevel, getTypology, inventoryNote, residentialLevels, UNIT_STATUS_LABELS, unitsOnLevel } from "@/data/residences";
 import { exteriorHotspots } from "@/data/tours";
-import { formatBearing, formatCrore, formatLevel } from "@/lib/format";
+import { formatBearing, formatCrore } from "@/lib/format";
 import { cx } from "@/lib/cx";
 import { useExploreStore } from "../explore-store";
 import { PlatePlan, STATUS_ORDER, StatusPill, StatusSwatch } from "../ui/plans";
@@ -19,41 +19,27 @@ function AmenityLevel({ levelId, go }: { levelId: LevelId; go: Go }) {
   const setZone = useExploreStore((s) => s.setZone);
   const setHotspot = useExploreStore((s) => s.setHotspot);
   const flyTo = useExploreStore((s) => s.flyTo);
-  const zone = level.use === "courtyard" ? "courtyard" : level.use === "wellness" ? "wellness-deck" : "sky-villa";
+  const zone = level.use === "basement" ? "basements" : level.use === "wellness" ? "wellness-deck" : "sky-villa";
   const spot = exteriorHotspots.find((h) => h.zone === zone);
   return (
     <div className="space-y-5 px-5 pb-6">
-      <p className="text-[14px] leading-relaxed text-alabaster/85">
-        {level.id === "L8"
-          ? "The upper level of each Sky Villa duplex: the master sanctuary, spa bathroom and meditation alcove. The villas are listed on Level 07."
-          : (spot?.caption ?? level.label)}
-      </p>
+      <p className="text-[14px] leading-relaxed text-alabaster/85">{level.summary}.</p>
+      {spot && <p className="spec text-[11px] text-stone-muted">{spot.caption}</p>}
       <div className="flex flex-wrap gap-2">
-        {level.id === "L8" ? (
-          <>
-            <button type="button" className={cx(iconButton, "w-auto px-4 text-[11px] uppercase tracking-[0.18em]")} onClick={() => go({ view: "level", level: "L7" })}>
-              Sky Villas on Level 07
-            </button>
-            <button type="button" className={cx(iconButton, "w-auto px-4 text-[11px] uppercase tracking-[0.18em]")} onClick={() => go({ view: "cutaway", level: "sky-villa-upper" })}>
-              Open the cutaway
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            className={cx(iconButton, "w-auto px-4 text-[11px] uppercase tracking-[0.18em]")}
-            onClick={() => {
-              go({ view: "exterior" });
-              setZone(zone);
-              if (spot) {
-                setHotspot(spot.id);
-                flyTo(spot.shot);
-              }
-            }}
-          >
-            Show in 3D
-          </button>
-        )}
+        <button
+          type="button"
+          className={cx(iconButton, "w-auto px-4 text-[11px] uppercase tracking-[0.18em]")}
+          onClick={() => {
+            go({ view: "exterior" });
+            setZone(zone);
+            if (spot) {
+              setHotspot(spot.id);
+              flyTo(spot.shot);
+            }
+          }}
+        >
+          Show in 3D
+        </button>
       </div>
     </div>
   );
@@ -77,7 +63,7 @@ export function FloorPlatePanel({ levelId, go }: { levelId: LevelId; go: Go }) {
     <aside aria-labelledby="plate-title" className={cx(panel, "pointer-events-auto flex max-h-full flex-col overflow-hidden")}>
       <header className="flex items-start justify-between gap-4 border-b border-hairline-dark px-5 pt-5 pb-4">
         <div>
-          <p className={eyebrow}>Floor plate · Level {formatLevel(level.index)}</p>
+          <p className={eyebrow}>Floor plate · {level.id}</p>
           <h2 id="plate-title" className="mt-2 font-display text-[1.9rem] leading-none font-light">
             {level.label}
           </h2>
@@ -148,6 +134,11 @@ export function FloorPlatePanel({ levelId, go }: { levelId: LevelId; go: Go }) {
                 );
               })}
             </ul>
+            {level.use === "sky-villa" && (
+              <p className="px-5 pt-4 text-[11px] leading-relaxed text-stone-muted">
+                Each F5 penthouse pairs a main level with a private mezzanine loft inside the tall roof volume; the plate shows the main level.
+              </p>
+            )}
             <p className="px-5 py-4 text-[11px] leading-relaxed text-stone-muted">{inventoryNote.note}</p>
           </>
         )}

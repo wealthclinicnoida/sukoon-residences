@@ -16,6 +16,7 @@ import { SkyDome } from "@/components/three/SkyDome";
 import { useExploreStore } from "../explore-store";
 import { Building } from "./Building";
 import { levelAtHeight, liveFade, liveLift } from "./isolation";
+import { VALLEY_FLOOR } from "@/lib/site-terrain";
 import { Landscape } from "./Landscape";
 
 /** Camera framing for a floor plate: from the north-north-west, looking down onto the slab. */
@@ -216,9 +217,9 @@ function Hotspots() {
 export function ExteriorScene({ mood, focus, reducedMotion }: { mood: LightingMood; focus: LevelId | null; reducedMotion: boolean }) {
   return (
     <>
-      <MoodRig mood={mood} fogScale={0.35} shadowCentre={[0, 14, -6]} shadowExtent={46} />
+      <MoodRig mood={mood} fogScale={0.35} shadowCentre={[0, 12, -6]} shadowExtent={48} />
       <SkyDome />
-      <HimalayanRidges floor={-12} />
+      <HimalayanRidges floor={VALLEY_FLOOR} mistInner={90} />
       <ProceduralEnvironment mood={mood} />
       <Building focus={focus} reducedMotion={reducedMotion} />
       <Landscape />

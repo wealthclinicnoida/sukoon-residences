@@ -16,12 +16,12 @@ export interface WellnessPillar {
 }
 
 export const wellnessPillars: WellnessPillar[] = [
-  { id: "hydrotherapy", name: "Hydrotherapy Thermal Pool", summary: "A warm mineral pool, cold plunge and steam room arranged as a quiet circuit.", spec: "34 °C · 18 m · cold plunge 12 °C", level: "L1", plate: "pillar-hydrotherapy" },
-  { id: "yoga-deck", name: "Shivalik Yoga Deck", summary: "An open timber deck facing the ridge, for sunrise practice and evening restorative classes.", spec: "220 sq.m. · east facing", level: "L1", plate: "pillar-yoga-deck" },
-  { id: "breathwork-library", name: "Silent Breathwork Library", summary: "A hushed reading room and breathwork studio where speaking is gently discouraged.", spec: "Acoustic cedar · NC-20 target", level: "L1", plate: "pillar-breathwork-library" },
+  { id: "hydrotherapy", name: "Hydrotherapy Infinity Terrace", summary: "A warm mineral pool cantilevered toward the valley, with a cold plunge and steam room arranged as a quiet circuit.", spec: "34 °C · 18 m · cold plunge 12 °C", level: "B1", plate: "pillar-hydrotherapy" },
+  { id: "yoga-deck", name: "Sunrise Yoga Deck", summary: "An open timber deck facing the valley and the Himalayan ridge, for sunrise practice and evening restorative classes.", spec: "220 sq.m. · east facing", level: "B1", plate: "pillar-yoga-deck" },
+  { id: "breathwork-library", name: "Silent Breathwork Library", summary: "A hushed reading room and breathwork studio where speaking is gently discouraged.", spec: "Acoustic cedar · NC-20 target", level: "B1", plate: "pillar-breathwork-library" },
   { id: "forest-dining", name: "Forest Dining Pavilion", summary: "A pavilion in the trees serving seasonal food from the orchard and nearby farms.", spec: "40 covers · open kitchen", level: "grounds", plate: "pillar-forest-dining" },
-  { id: "ayurveda-atelier", name: "Ayurveda Atelier", summary: "Treatment rooms for consultations and traditional therapies with resident practitioners.", spec: "4 treatment rooms · herbal dispensary", level: "L1", plate: "pillar-ayurveda-atelier" },
-  { id: "orchard-trail", name: "Organic Orchard Trail", summary: "A walking loop through citrus, mango and litchi trees, with resting benches along the way.", spec: "1.2 km loop · 140 trees", level: "grounds", plate: "pillar-orchard-trail" },
+  { id: "ayurveda-atelier", name: "Ayurveda Atelier", summary: "Treatment rooms for consultations and traditional therapies with resident practitioners.", spec: "4 treatment rooms · herbal dispensary", level: "B1", plate: "pillar-ayurveda-atelier" },
+  { id: "orchard-trail", name: "Organic Orchard Trail", summary: "A walking loop through citrus, plum and peach trees on the terraced slope, with resting benches along the way.", spec: "1.2 km loop · 140 trees", level: "grounds", plate: "pillar-orchard-trail" },
 ];
 
 export interface RhythmMoment {
@@ -31,10 +31,10 @@ export interface RhythmMoment {
 }
 
 export const dailyRhythm: RhythmMoment[] = [
-  { time: "06:00", title: "Breathwork", detail: "Pranayama on the Shivalik deck as the valley lightens." },
+  { time: "06:00", title: "Breathwork", detail: "Pranayama on the yoga deck as the valley below fills with light." },
   { time: "09:00", title: "Hydrotherapy", detail: "Warm pool, cold plunge, steam: a slow circuit before the day." },
   { time: "13:00", title: "Farm Table", detail: "A long lunch in the forest pavilion, from the orchard and local farms." },
-  { time: "17:30", title: "Ganga Dusk Pause", detail: "A quiet walk to the river for the evening aarti." },
+  { time: "17:30", title: "Valley Dusk Pause", detail: "Watch the Ganga valley turn gold from the terrace, or ride down to the river for the evening aarti." },
   { time: "21:00", title: "Silent Rest", detail: "Lights dim to candlelight. The building settles into stillness." },
 ];
 

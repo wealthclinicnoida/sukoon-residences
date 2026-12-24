@@ -16,13 +16,13 @@ import { fontVariables } from "@/lib/fonts";
 import { palette } from "@/lib/tokens";
 import "./globals.css";
 
-const description = `${project.lines.hero} ${project.positioning} in ${project.city}: residences, a 360° tour of the show villa and a live decor studio.`;
+const description = `${project.lines.hero} ${project.positioning} in ${project.locality}, ${project.city}: ${project.configuration.value} residences facing a panoramic valley, river and Himalayan ridge view, with a 360° tour of the show villa and a live decor studio.`;
 const og = getAsset("og-default");
 
 export const metadata: Metadata = {
   metadataBase: siteUrl(),
   title: {
-    default: `${project.plainName} · ${project.positioning}, ${project.city}`,
+    default: `${project.plainName} · ${project.positioning}, ${project.locality} · ${project.city}`,
     template: `%s · ${project.plainName}`,
   },
   description,

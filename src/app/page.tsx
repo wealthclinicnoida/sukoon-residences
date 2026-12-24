@@ -7,6 +7,7 @@ import { Manifesto } from "@/components/home/Manifesto";
 import { PauseBand } from "@/components/home/PauseBand";
 import { Portal } from "@/components/home/Portal";
 import { StudioShowcase } from "@/components/home/StudioShowcase";
+import { TheView } from "@/components/home/TheView";
 import { TypologyLedger } from "@/components/home/TypologyLedger";
 import { WellnessBand } from "@/components/home/WellnessBand";
 import { Reveal } from "@/components/shell/Reveal";
@@ -15,11 +16,15 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-/** The flagship landing page: nine bands, each a self-contained section. */
+/**
+ * The flagship landing page: the hero, the view (band 1.5), then the original nine-band
+ * flow, each a self-contained section.
+ */
 export default function Home() {
   return (
     <>
       <Hero />
+      <TheView />
       <Manifesto />
       <Portal />
       <PauseBand />

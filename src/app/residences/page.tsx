@@ -3,7 +3,7 @@ import { PhaseStub } from "@/components/stub/PhaseStub";
 
 export const metadata: Metadata = {
   title: "Residences",
-  description: "Forest Suites, Riverfront Sanctuaries, Ridge Residences and the Sky Villa at Sukoon, Rishikesh.",
+  description: "Forest Suites, Riverfront Sanctuaries and Ridge Residences on F1–F4, and the Sky Villa Penthouses on F5, at Sukoon, Narendra Nagar, Rishikesh.",
   robots: { index: false, follow: true },
 };
 

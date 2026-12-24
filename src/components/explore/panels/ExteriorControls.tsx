@@ -3,7 +3,6 @@
 import { ArrowUpRight, House, X } from "lucide-react";
 import { exteriorHomeShot, exteriorHotspots, exteriorMoods, isolationZones, type HotspotAction } from "@/data/tours";
 import { getLevel } from "@/data/residences";
-import { formatLevel } from "@/lib/format";
 import { cx } from "@/lib/cx";
 import { cta } from "@/components/ui/cta";
 import { useExploreStore } from "../explore-store";
@@ -69,7 +68,7 @@ function actionLabel(action: HotspotAction): string | null {
     case "scene":
       return "Enter 360° Tour";
     case "level":
-      return `View Level ${formatLevel(getLevel(action.level).index)} floor plate`;
+      return `View ${action.level} · ${getLevel(action.level).label} floor plate`;
     case "cutaway":
       return "Open the cutaway";
     case "info":

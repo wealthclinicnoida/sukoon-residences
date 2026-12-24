@@ -1,14 +1,13 @@
 import { ArchitecturalPlate } from "@/components/plate/ArchitecturalPlate";
 import { Reveal } from "@/components/shell/Reveal";
-import { availabilityOf, inventoryNote, typologies, typologyLevelRange, typologyPriceRange, typologyUnits } from "@/data/residences";
-import { formatCrore, formatLevel } from "@/lib/format";
-import { exploreHref, residencesHref } from "@/lib/routes";
+import { availabilityOf, inventoryNote, typologies, typologyLevelSpan, typologyPriceRange, typologyUnits } from "@/data/residences";
+import { formatCrore } from "@/lib/format";
+import { exploreHref, residencesHref, studioHref } from "@/lib/routes";
 import { Eyebrow } from "./Eyebrow";
 import { TypologyLedgerClient, type LedgerRow } from "./TypologyLedgerClient";
 
 const rows: LedgerRow[] = typologies.map((t) => {
   const [lo] = typologyPriceRange(t.id);
-  const [fromLevel, toLevel] = typologyLevelRange(t.id);
   const avail = availabilityOf(typologyUnits(t.id));
   return {
     id: t.id,
@@ -16,16 +15,17 @@ const rows: LedgerRow[] = typologies.map((t) => {
     bhkLabel: t.bhkLabel,
     tagline: t.tagline,
     carpetSqft: t.carpetSqft,
-    levels: fromLevel === toLevel ? `L${formatLevel(fromLevel)}` : `L${formatLevel(fromLevel)}–${formatLevel(toLevel)}`,
+    levels: typologyLevelSpan(t.id),
     priceFrom: formatCrore(lo),
     available: avail.available,
     total: avail.total,
     href: residencesHref({ filter: t.filter }),
     tourHref: exploreHref({ view: "scene", scene: t.tourEntry }),
+    studioHref: studioHref({ room: t.studioRoom }),
   };
 });
 
-/** Band 5: the residence ledger. Rows and plates render on the server; hover preview and units are client. */
+/** Band 5: the residence ledger (F1–F5). Rows and plates render on the server; hover preview and units are client. */
 export function TypologyLedger() {
   return (
     <section aria-labelledby="ledger-title" className="bg-alabaster text-ink">
@@ -33,7 +33,7 @@ export function TypologyLedger() {
         <div className="flex flex-col gap-10 md:flex-row md:items-end md:justify-between">
           <div>
             <Reveal>
-              <Eyebrow index="03" className="text-taupe-text">
+              <Eyebrow index="04" className="text-taupe-text">
                 Residences
               </Eyebrow>
             </Reveal>
@@ -44,7 +44,7 @@ export function TypologyLedger() {
             </Reveal>
           </div>
           <Reveal delay={160}>
-            <p className="max-w-sm text-[15px] leading-relaxed text-ink-muted">From canopy-level suites to a two-storey Sky Villa, each plan opens to the forest, the river or the ridge.</p>
+            <p className="max-w-sm text-[15px] leading-relaxed text-ink-muted">2, 3 and 4 BHK residences on F1–F4, and the Sky Villa Penthouses on F5. Every plan opens onto a deep deck over the valley, the forest or the ridge.</p>
           </Reveal>
         </div>
 

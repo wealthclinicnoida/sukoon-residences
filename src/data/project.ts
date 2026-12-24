@@ -13,8 +13,22 @@ export const project = {
   /** Plain-text name for metadata and screen readers. */
   plainName: "Sukoon Residences",
   positioning: "Wellness Living",
+  /** Locality on the ridge above Rishikesh. Exact plot coordinates are not published. */
+  locality: "Narendra Nagar",
   city: "Rishikesh",
+  district: "Tehri Garhwal",
   region: "Uttarakhand, India",
+  /** Hero micro-chip. Deliberately no GPS. */
+  locationLine: "Narendra Nagar · Rishikesh · Panoramic Valley View",
+  /** One-line promise of the site, used in metadata and the location band. */
+  viewPromise: "A panoramic outlook over the valley, the Ganga and the Himalayan ridge from Narendra Nagar, above Rishikesh.",
+  /**
+   * Town figure verified against Wikipedia ("Narendranagar": average elevation 1,020 m,
+   * Tehri Garhwal district, Shivalik foothills) during Phase 4.5. The plot's own elevation
+   * awaits the site survey.
+   */
+  elevation: { value: "≈ 1,020", unit: "m a.s.l.", qualifier: "Narendra Nagar town average · plot survey pending" },
+  configuration: { value: "2B + 5F", detail: "7 levels incl. basements" },
 
   /**
    * Campaign lines. Deck options: (1) RECLA(I)M YOUR LIFE / YOUR SANCTUARY,
@@ -51,27 +65,27 @@ export const project = {
     note: "Replace with the UK RERA registration number once issued.",
   },
 
-  /** Indicative masterplan figures for the manifesto ledger. */
+  /** Indicative building figures for the manifesto ledger (2B+5F). */
   siteFigures: [
-    { id: "site", label: "Site area", value: "4.2", unit: "acres" },
-    { id: "open", label: "Open landscape", value: "72", unit: "%" },
-    { id: "elevation", label: "Elevation", value: "≈ 410", unit: "m a.s.l." },
-    { id: "levels", label: "Built levels", value: "9", unit: "incl. courtyard" },
+    { id: "basements", label: "Basements", value: "2", unit: "B2 · B1" },
+    { id: "floors", label: "Floors", value: "5", unit: "F1 – F5" },
+    { id: "aspect", label: "Aspect", value: "Panoramic", unit: "valley · river · ridge" },
+    { id: "open", label: "Open landscape", value: "≈ 70", unit: "% of site" },
   ],
-  siteFiguresNote: { placeholder: true, note: "Indicative masterplan data. Awaiting approved site plan." } satisfies PlaceholderNote,
+  siteFiguresNote: { placeholder: true, note: "Indicative: 2B+5F, 7 levels incl. basements. Open-landscape share awaits the approved site plan." } satisfies PlaceholderNote,
 
   concierge: {
     name: "Sukoon Private Concierge",
     email: "concierge@sukoon-residences.example",
     phone: "+91 00000 00000",
     hours: "10:00 – 19:00 IST, daily",
-    experienceCentre: "Tapovan, Rishikesh (address to be confirmed)",
+    experienceCentre: "Narendra Nagar, Rishikesh (address to be confirmed)",
     placeholder: true,
     note: "Placeholder contact details. The .example domain is reserved and never routes.",
   },
 
   disclaimer:
-    "All specifications, areas, prices, distances, imagery and inventory shown are indicative demo data pending official client inputs and RERA registration. Visualisations are artist's impressions.",
+    "All specifications, areas, prices, distances, imagery and inventory shown are indicative demo data pending official client inputs and RERA registration. Photography is representative placeholder imagery, not the project or its site; visualisations are artist's impressions.",
 } as const;
 
 export type Project = typeof project;

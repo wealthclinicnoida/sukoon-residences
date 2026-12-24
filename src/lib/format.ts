@@ -80,11 +80,6 @@ export function compassPoint(deg: number): (typeof COMPASS)[number] {
   return COMPASS[Math.round(normaliseDeg(deg) / 45) % 8];
 }
 
-/** Level 04, L04 style indices. */
-export function formatLevel(level: number): string {
-  return String(level).padStart(2, "0");
-}
-
 /** 30 min, 1 h 15 min */
 export function formatDuration(minutes: number): string {
   if (minutes < 60) return `${minutes} min`;

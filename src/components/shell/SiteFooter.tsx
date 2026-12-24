@@ -2,12 +2,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { PauseDivider } from "@/components/brand/PauseBrackets";
 import { project } from "@/data/project";
-import { assetSlots, logo } from "@/lib/assets";
-import { cx } from "@/lib/cx";
+import { assetSlots, LICENCE_URL, logo, photoCredits } from "@/lib/assets";
 import { primaryNav } from "@/lib/routes";
 
 const slotList = Object.values(assetSlots);
-const finalImagery = slotList.filter((slot) => slot.src).length;
+const photographed = slotList.filter((slot) => slot.src).length;
+const credits = photoCredits();
 
 const heading = "font-mono text-[10px] uppercase tracking-[0.24em] text-stone-muted";
 const linkClass = "transition-colors duration-500 ease-architectural hover:text-bronze";
@@ -27,7 +27,7 @@ export function SiteFooter() {
             <Image src={logo.gold.src} width={logo.gold.width} height={logo.gold.height} alt={logo.gold.alt} sizes="176px" className="h-auto w-36 md:w-44" />
             <p className="max-w-xs font-display text-2xl font-light leading-snug text-alabaster/90">{project.lines.manifesto}</p>
             <p className={heading}>
-              {project.positioning} · {project.city}, {project.region}
+              {project.locality} · {project.city}, {project.region}
             </p>
           </div>
 
@@ -87,12 +87,34 @@ export function SiteFooter() {
           <p className="max-w-3xl">{project.disclaimer}</p>
           <div className="flex flex-col gap-2 lg:items-end lg:text-right">
             <p className="spec">
-              Imagery {finalImagery}/{slotList.length} final ·{" "}
-              <span className={cx(finalImagery < slotList.length && "text-bronze")}>{finalImagery < slotList.length ? "procedural plates in use" : "all slots supplied"}</span>
+              Imagery {photographed}/{slotList.length} slots · <span className="text-bronze">representative placeholder photography</span>
             </p>
             <p>© {project.plainName}</p>
           </div>
         </div>
+
+        <details className="group mt-8 border-t border-hairline-dark pt-6 text-xs text-stone-muted">
+          <summary className="spec cursor-pointer list-none text-[10px] uppercase tracking-[0.24em] transition-colors hover:text-alabaster">
+            Image credits <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-45">+</span>
+          </summary>
+          <p className="mt-4 max-w-3xl leading-relaxed">
+            Representative photographs used under their licences pending the client&apos;s own photography; none shows the project or its site. Files are resized, cropped and re-encoded for the web; studio images are colour-graded.
+          </p>
+          <ul className="mt-4 grid gap-x-10 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
+            {credits.map((c) => (
+              <li key={c.url} className="leading-relaxed">
+                <a href={c.url} target="_blank" rel="noopener noreferrer" className={linkClass}>
+                  {c.author}
+                </a>{" "}
+                ·{" "}
+                <a href={LICENCE_URL[c.license]} target="_blank" rel="noopener noreferrer license" className={linkClass}>
+                  {c.license}
+                </a>
+                {c.modified ? ` · ${c.modified}` : ""}
+              </li>
+            ))}
+          </ul>
+        </details>
       </div>
     </footer>
   );

@@ -42,7 +42,7 @@ export const liveFade: Record<LevelId, number> = Object.fromEntries(building.lev
 
 /** Level a world-space height belongs to. */
 export function levelAtHeight(y: number): LevelId {
-  let found: LevelId = "L0";
+  let found: LevelId = "B2";
   for (const l of building.levels) if (y >= l.elevationM - 0.01) found = l.id;
   return found;
 }

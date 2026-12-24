@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { mulberry32 } from "@/lib/plates";
 import { liveMoodFor } from "./mood";
 import { useMoodScope } from "./mood-context";
+import { PANORAMA_ARC_DEG, PANORAMA_RIDGE_DEG, ValleyPanorama } from "./ValleyPanorama";
 
 const ridgeVertex = /* glsl */ `
 varying float vY;
@@ -67,20 +68,45 @@ interface Ring {
   haze: number;
 }
 
-/** Ridge silhouette ring: heights from seeded harmonics, taller toward the north and north-east. */
-function buildRing(seed: number, radius: number, base: number, height: number, haze: number): Ring {
+/** Weight (0–1) of a bearing inside the panorama arc, feathered over its outer 30°. */
+function arcWeight(b: number): number {
+  const off = Math.abs(Math.atan2(Math.sin(b), Math.cos(b)));
+  const half = THREE.MathUtils.degToRad(PANORAMA_ARC_DEG / 2);
+  return 1 - THREE.MathUtils.smoothstep(off, half - THREE.MathUtils.degToRad(30), half);
+}
+
+/**
+ * Ridge silhouette ring: heights from seeded harmonics, taller toward the north and north-east.
+ * With `lowered`, the ring dips across the panorama's arc so the photographed snows rise above it.
+ */
+function buildRing(seed: number, radius: number, base: number, height: number, haze: number, lowered: boolean): Ring {
   const rand = mulberry32(seed);
   const harmonics = Array.from({ length: 7 }, (_, i) => ({ k: 2 + i * 2 + Math.floor(rand() * 3), a: (1 / (i + 1.4)) * (0.6 + rand() * 0.6), p: rand() * Math.PI * 2 }));
   const segments = 360;
   const positions = new Float32Array((segments + 1) * 2 * 3);
-  let top = base;
+  const ys: number[] = [];
   for (let i = 0; i <= segments; i++) {
     const b = (i / segments) * Math.PI * 2;
     let n = 0;
     for (const h of harmonics) n += h.a * (1 - Math.abs(Math.sin(h.k * b * 0.5 + h.p)));
     // Himalaya to the north-east, lower Shivalik spurs to the south.
     const bias = 0.5 + 0.5 * Math.cos(b - 0.6);
-    const y = base + height * (0.25 + 0.75 * bias) * (0.35 + n * 0.45);
+    ys.push(base + height * (0.25 + 0.75 * bias) * (0.35 + n * 0.45));
+  }
+  if (lowered) {
+    // Scale the ring down inside the arc until its crest sits below the photograph's ridge line.
+    const cap = radius * Math.tan(THREE.MathUtils.degToRad(PANORAMA_RIDGE_DEG - 1.4));
+    const crest = Math.max(...ys.filter((_, i) => arcWeight((i / segments) * Math.PI * 2) > 0.5));
+    const scale = THREE.MathUtils.clamp((cap - base) / Math.max(1, crest - base), 0.15, 1);
+    for (let i = 0; i <= segments; i++) {
+      const w = arcWeight((i / segments) * Math.PI * 2);
+      ys[i] = base + (ys[i] - base) * (1 - w * (1 - scale));
+    }
+  }
+  let top = base;
+  for (let i = 0; i <= segments; i++) {
+    const b = (i / segments) * Math.PI * 2;
+    const y = ys[i];
     top = Math.max(top, y);
     const x = Math.sin(b) * radius;
     const z = -Math.cos(b) * radius;
@@ -105,11 +131,17 @@ const ridgeDark = new THREE.Color("#2E3B36");
 /**
  * Layered, foggy Shivalik ridges around the site plus drifting valley mist. Colours come
  * from `liveMood` (aerial perspective: each ring fades further toward the horizon colour).
+ * Behind them, across the northern arc, the real valley panorama (ValleyPanorama).
  */
-export function HimalayanRidges({ floor = -12, mistInner = 70 }: { floor?: number; mistInner?: number }) {
+export function HimalayanRidges({ floor = -12, mistInner = 70, panorama = true }: { floor?: number; mistInner?: number; panorama?: boolean }) {
   const rings = useMemo(
-    () => [buildRing(11, 520, floor, 70, 0.15), buildRing(23, 760, floor, 120, 0.38), buildRing(37, 1020, floor, 190, 0.6), buildRing(41, 1300, floor, 300, 0.78)],
-    [floor],
+    () => [
+      buildRing(11, 520, floor, 70, 0.15, panorama),
+      buildRing(23, 760, floor, 120, 0.38, panorama),
+      buildRing(37, 1020, floor, 190, 0.6, panorama),
+      buildRing(41, 1300, floor, 300, 0.78, panorama),
+    ],
+    [floor, panorama],
   );
   const mats = useRef<(THREE.ShaderMaterial | null)[]>([]);
   const mistRef = useRef<THREE.ShaderMaterial>(null);
@@ -136,6 +168,7 @@ export function HimalayanRidges({ floor = -12, mistInner = 70 }: { floor?: numbe
 
   return (
     <group>
+      {panorama && <ValleyPanorama />}
       {rings.map((ring, i) => (
         <mesh key={i} geometry={ring.geometry} renderOrder={-9} frustumCulled={false}>
           <shaderMaterial
