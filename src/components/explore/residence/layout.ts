@@ -43,7 +43,29 @@ const OPEN: ReadonlySet<RoomKind> = new Set(["deck"]);
 /* Finishes                                                            */
 /* ------------------------------------------------------------------ */
 
-export function floorFinish(room: PlanRoom): MaterialPresetId {
+/** Studio finish choices for one room. `ceiling` dresses the ceiling over the room. */
+export interface RoomFinishes {
+  floor?: MaterialPresetId;
+  wall?: MaterialPresetId;
+  ceiling?: MaterialPresetId;
+}
+
+/** Finish overrides keyed by plan room id. Absent rooms keep the show-residence finishes. */
+export type FinishOverrides = Readonly<Partial<Record<string, RoomFinishes>>>;
+
+/** The double-height void belongs to the living pavilion below it: its walls and ceiling follow the pavilion. */
+const finishKey = (room: PlanRoom) => (room.kind === "void" ? "living-pavilion" : room.id);
+
+/** Lower-level room beneath an upper-level room (whose slab underside is that room's ceiling). */
+export function roomBelow(room: PlanRoom): PlanRoom | null {
+  const x = room.rect.x + room.rect.w / 2;
+  const y = room.rect.y + room.rect.d / 2;
+  return roomAt(skyVillaLower, x, y);
+}
+
+export function floorFinish(room: PlanRoom, overrides?: FinishOverrides): MaterialPresetId {
+  const chosen = overrides?.[room.id]?.floor;
+  if (chosen) return chosen;
   switch (room.id) {
     case "master-sanctuary":
     case "meditation-alcove":
@@ -62,8 +84,10 @@ export function floorFinish(room: PlanRoom): MaterialPresetId {
   }
 }
 
-export function wallFinish(room: PlanRoom | null): MaterialPresetId {
+export function wallFinish(room: PlanRoom | null, overrides?: FinishOverrides): MaterialPresetId {
   if (!room) return "facade-limestone";
+  const chosen = overrides?.[finishKey(room)]?.wall;
+  if (chosen) return chosen;
   switch (room.id) {
     case "spa-bath":
     case "powder":
@@ -77,8 +101,11 @@ export function wallFinish(room: PlanRoom | null): MaterialPresetId {
   }
 }
 
-export function ceilingFinish(room: PlanRoom): MaterialPresetId {
-  return room.id === "living-pavilion" || room.id === "meditation-alcove" || room.kind === "deck" ? "ceiling-cedar" : "ceiling-plaster";
+export function ceilingFinish(room: PlanRoom, overrides?: FinishOverrides): MaterialPresetId {
+  const id = finishKey(room);
+  const chosen = overrides?.[id]?.ceiling;
+  if (chosen) return chosen;
+  return id === "living-pavilion" || id === "meditation-alcove" || room.kind === "deck" ? "ceiling-cedar" : "ceiling-plaster";
 }
 
 /* ------------------------------------------------------------------ */

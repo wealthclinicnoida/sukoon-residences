@@ -5,8 +5,14 @@
  * to each level's finished floor (x east, z = plan y south). Pieces are sized from
  * the plan rectangles and the info-pin positions in src/data/tours.ts, so the pins
  * land on the objects they describe.
+ *
+ * With a studio `config`, the configured room swaps its loose furniture for the
+ * visitor's choices (Variants.tsx); every other room stays as shown.
  */
-import { Bx, Cyl, Foliage, Rod, firelight, lampGlow, mirror, sheer, shadowGap } from "./parts";
+import { AlcoveFixtures, BEDSIDE_Z, DiningFixtures, LivingFixtures, MasterFixtures } from "./Fixtures";
+import type { FurnishingConfig } from "./overrides";
+import { Bx, Cyl, Foliage, Rod, mirror } from "./parts";
+import { AlcoveVariant, DiningVariant, LivingVariant, MasterVariant } from "./Variants";
 
 /* ------------------------------------------------------------------ */
 /* Lower level                                                         */
@@ -15,11 +21,7 @@ import { Bx, Cyl, Foliage, Rod, firelight, lampGlow, mirror, sheer, shadowGap } 
 function LivingPavilion() {
   return (
     <group>
-      {/* Basalt hearth: chimney breast rising the full six metres, linear firebox, honed plinth */}
-      <Bx x={[0.12, 0.74]} y={[0.42, 6.2]} z={[5.6, 8.4]} m="wall-limewash" />
-      <Bx x={[0.12, 1.0]} y={[0, 0.42]} z={[5.4, 8.6]} m="stone-basalt" />
-      <Bx x={[0.73, 0.75]} y={[0.55, 1.05]} z={[6.1, 7.9]} m={shadowGap()} cast={false} />
-      <Bx x={[0.745, 0.77]} y={[0.6, 0.76]} z={[6.3, 7.7]} m={firelight()} cast={false} />
+      <LivingFixtures />
 
       {/* Hand-knotted jute rug */}
       <Bx x={[1.0, 5.7]} y={[0, 0.014]} z={[5.8, 9.9]} m="rug-jute" cast={false} />
@@ -49,10 +51,6 @@ function LivingPavilion() {
       <Cyl at={[7.3, 3.8]} y={[0.55, 1.7]} r={0.05} rTop={0.035} m="wood-walnut" />
       <Foliage at={[7.25, 2.05, 3.8]} r={0.62} />
       <Foliage at={[7.0, 2.5, 3.95]} r={0.42} />
-
-      {/* Brass floor lamp at the sofa corner */}
-      <Cyl at={[1.0, 9.7]} y={[0, 1.55]} r={0.012} m="metal-brushed-brass" />
-      <Cyl at={[1.0, 9.7]} y={[1.45, 1.75]} r={0.2} rTop={0.14} m="fabric-linen" />
     </group>
   );
 }
@@ -62,19 +60,7 @@ const DINING_CHAIRS = [8.75, 9.4, 10.05, 10.7];
 function DiningAtelier() {
   return (
     <group>
-      {/* Monolithic travertine island on a recessed walnut plinth */}
-      <Bx x={[9.35, 12.25]} y={[0, 0.1]} z={[5.15, 6.05]} m={shadowGap()} />
-      <Bx x={[9.2, 12.4]} y={[0.1, 0.95]} z={[5.05, 6.15]} m="stone-travertine-block" />
-      <Cyl at={[11.6, 5.35]} y={[0.95, 1.28]} r={0.016} m="metal-brushed-brass" />
-      {[10.0, 10.8, 11.6].map((x) => (
-        <Cyl key={x} at={[x, 4.62]} y={[0, 0.74]} r={0.19} rTop={0.2} m="wood-ash" />
-      ))}
-
-      {/* 2.4 m linear brass pendant over the island */}
-      <Bx x={[9.6, 12.0]} y={[2.42, 2.5]} z={[5.56, 5.64]} m="metal-brushed-brass" />
-      <Bx x={[9.65, 11.95]} y={[2.414, 2.42]} z={[5.575, 5.625]} m={lampGlow()} cast={false} />
-      <Cyl at={[9.8, 5.6]} y={[2.5, 3.2]} r={0.004} m="metal-brushed-brass" cast={false} />
-      <Cyl at={[11.8, 5.6]} y={[2.5, 3.2]} r={0.004} m="metal-brushed-brass" cast={false} />
+      <DiningFixtures />
 
       {/* Table for eight: walnut top on travertine pedestals */}
       <Bx x={[8.4, 11.0]} y={[0.71, 0.76]} z={[6.95, 7.85]} m="wood-walnut" />
@@ -90,10 +76,6 @@ function DiningAtelier() {
           <Bx x={[x - 0.23, x + 0.23]} y={[0.47, 0.86]} z={[8.33, 8.38]} m="wood-ash" />
         </group>
       ))}
-
-      {/* Full-height fluted cabinetry along the east wall */}
-      <Bx x={[13.02, 13.58]} y={[0, 3.0]} z={[5.95, 8.32]} m="wall-fluted-timber" />
-      <Bx x={[13.02, 13.58]} y={[3.0, 3.2]} z={[5.95, 8.32]} m="wall-limewash" />
     </group>
   );
 }
@@ -174,50 +156,19 @@ function Stair() {
 /* Upper level                                                         */
 /* ------------------------------------------------------------------ */
 
-const CANOPY_POSTS: [number, number][] = [
-  [8.25, 4.45],
-  [8.25, 6.75],
-  [10.35, 4.45],
-  [10.35, 6.75],
-];
-
 function MasterSanctuary() {
   return (
     <group>
-      {/* Smoked walnut fluted wall, floor to ceiling */}
-      <Bx x={[8.06, 8.14]} y={[0, 3.2]} z={[3.3, 8.25]} m="wall-fluted-timber" />
+      <MasterFixtures />
       <Bx x={[9.0, 12.6]} y={[0, 0.014]} z={[3.9, 7.7]} m="rug-wool-abstract" cast={false} />
 
-      {/* Upholstered platform, leather headboard */}
-      <Bx x={[8.2, 10.4]} y={[0, 0.3]} z={[4.5, 6.7]} m="fabric-charcoal-linen" />
-      <Bx x={[8.25, 10.35]} y={[0.3, 0.55]} z={[4.55, 6.65]} m="fabric-linen" />
-      <Bx x={[8.95, 10.4]} y={[0.55, 0.6]} z={[4.5, 6.7]} m="fabric-boucle" />
-      <Bx x={[8.32, 8.78]} y={[0.55, 0.78]} z={[4.7, 5.5]} m="fabric-linen" />
-      <Bx x={[8.32, 8.78]} y={[0.55, 0.78]} z={[5.7, 6.5]} m="fabric-linen" />
+      {/* Leather headboard and bench at the foot of the bed */}
       <Bx x={[8.15, 8.3]} y={[0.3, 1.25]} z={[4.4, 6.8]} m="fabric-saddle-leather" />
-
-      {/* Blackened-bronze canopy with sheer linen */}
-      {CANOPY_POSTS.map(([x, z]) => (
-        <Cyl key={`${x}-${z}`} at={[x, z]} y={[0, 2.36]} r={0.022} m="metal-matte-bronze" segments={10} />
-      ))}
-      <Bx x={[8.23, 10.37]} y={[2.33, 2.37]} z={[4.43, 4.47]} m="metal-matte-bronze" />
-      <Bx x={[8.23, 10.37]} y={[2.33, 2.37]} z={[6.73, 6.77]} m="metal-matte-bronze" />
-      <Bx x={[8.23, 8.27]} y={[2.33, 2.37]} z={[4.45, 6.75]} m="metal-matte-bronze" />
-      <Bx x={[10.33, 10.37]} y={[2.33, 2.37]} z={[4.45, 6.75]} m="metal-matte-bronze" />
-      <Bx x={[8.27, 10.33]} y={[2.36, 2.365]} z={[4.47, 6.73]} m={sheer()} cast={false} />
-      <Bx x={[10.34, 10.36]} y={[0.25, 2.33]} z={[4.48, 4.95]} m={sheer()} cast={false} />
-      <Bx x={[10.34, 10.36]} y={[0.25, 2.33]} z={[6.25, 6.72]} m={sheer()} cast={false} />
-
-      {/* Leather bench at the foot of the bed */}
       <Bx x={[10.5, 10.95]} y={[0, 0.45]} z={[4.8, 6.4]} m="fabric-saddle-leather" />
 
-      {/* Walnut bedside tables and linen lamps */}
-      {[3.85, 6.9].map((z) => (
-        <group key={z}>
-          <Bx x={[8.2, 8.7]} y={[0, 0.5]} z={[z, z + 0.5]} m="wood-walnut" />
-          <Cyl at={[8.45, z + 0.25]} y={[0.5, 0.62]} r={0.05} m="metal-brushed-brass" />
-          <Cyl at={[8.45, z + 0.25]} y={[0.62, 0.9]} r={0.15} rTop={0.12} m="fabric-linen" />
-        </group>
+      {/* Walnut bedside tables */}
+      {BEDSIDE_Z.map((z) => (
+        <Bx key={z} x={[8.2, 8.7]} y={[0, 0.5]} z={[z, z + 0.5]} m="wood-walnut" />
       ))}
 
       {/* Reading chair by the terrace slider */}
@@ -254,29 +205,16 @@ function SpaBath() {
   );
 }
 
-const SLATS = Array.from({ length: 25 }, (_, i) => 10.6 + i * 0.13);
-
 function MeditationAlcove() {
   return (
     <group>
-      {/* Acoustic cedar slats on the west wall */}
-      {SLATS.map((z) => (
-        <Bx key={z} x={[0.13, 0.19]} y={[0, 2.98]} z={[z, z + 0.06]} m="ceiling-cedar" />
-      ))}
+      <AlcoveFixtures />
 
       {/* Low ash platform, linen cushion and bolsters */}
       <Bx x={[0.8, 3.6]} y={[0, 0.22]} z={[11.9, 13.75]} m="wood-ash" />
       <Bx x={[1.7, 2.7]} y={[0.22, 0.32]} z={[12.35, 13.25]} m="fabric-linen" />
       <Rod from={[1.6, 13.5]} to={[2.8, 13.5]} y={0.34} r={0.11} m="fabric-charcoal-linen" />
       <Rod from={[1.6, 12.15]} to={[2.8, 12.15]} y={0.3} r={0.08} m="fabric-linen" />
-
-      {/* Juniper bonsai on a basalt plinth */}
-      <Bx x={[3.5, 4.1]} y={[0, 0.45]} z={[13.3, 13.9]} m="stone-basalt" />
-      <Bx x={[3.62, 3.98]} y={[0.45, 0.55]} z={[13.42, 13.78]} m="concrete-board" />
-      <Cyl at={[3.8, 13.6]} y={[0.55, 0.82]} r={0.03} rTop={0.015} m="wood-walnut" segments={8} />
-      <Foliage at={[3.72, 0.86, 13.55]} r={0.13} tone="pine" />
-      <Foliage at={[3.92, 0.8, 13.66]} r={0.1} tone="pine" />
-      <Foliage at={[3.8, 0.95, 13.62]} r={0.08} tone="pine" />
     </group>
   );
 }
@@ -303,23 +241,23 @@ function UpperSupporting() {
   );
 }
 
-export function LowerFurnishings() {
+export function LowerFurnishings({ config }: { config?: FurnishingConfig }) {
   return (
     <>
-      <LivingPavilion />
-      <DiningAtelier />
+      {config?.room === "living-pavilion" ? <LivingVariant config={config} /> : <LivingPavilion />}
+      {config?.room === "dining-atelier" ? <DiningVariant config={config} /> : <DiningAtelier />}
       <RidgeDeck />
       <LowerSupporting />
     </>
   );
 }
 
-export function UpperFurnishings() {
+export function UpperFurnishings({ config }: { config?: FurnishingConfig }) {
   return (
     <>
-      <MasterSanctuary />
+      {config?.room === "master-sanctuary" ? <MasterVariant config={config} /> : <MasterSanctuary />}
       <SpaBath />
-      <MeditationAlcove />
+      {config?.room === "meditation-alcove" ? <AlcoveVariant config={config} /> : <MeditationAlcove />}
       <UpperSupporting />
     </>
   );

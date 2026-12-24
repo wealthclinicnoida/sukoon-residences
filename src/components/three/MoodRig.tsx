@@ -4,7 +4,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
 import type { LightingMood } from "@/data/tours";
-import { liveMood, snapMood, stepMood } from "./mood";
+import { liveMoodFor, snapMood, stepMood } from "./mood";
+import { useMoodScope } from "./mood-context";
 
 interface MoodRigProps {
   mood: LightingMood;
@@ -15,6 +16,8 @@ interface MoodRigProps {
   shadowExtent?: number;
   /** Lowest elevation the light itself uses (the sky still shows the true sun). */
   minLightElevation?: number;
+  /** Easing rate toward the mood, per second. Higher follows a slider more tightly. */
+  rate?: number;
 }
 
 const tmp = new THREE.Vector3();
@@ -23,7 +26,8 @@ const tmp = new THREE.Vector3();
  * Sun, sky light, fog and exposure, eased toward the selected mood. Renders the two
  * lights; everything else reads `liveMood`.
  */
-export function MoodRig({ mood, fogScale = 0.35, shadowCentre = [0, 0, 0], shadowExtent = 45, minLightElevation = 0.1 }: MoodRigProps) {
+export function MoodRig({ mood, fogScale = 0.35, shadowCentre = [0, 0, 0], shadowExtent = 45, minLightElevation = 0.1, rate = 1.6 }: MoodRigProps) {
+  const scope = useMoodScope();
   const sunRef = useRef<THREE.DirectionalLight>(null);
   const hemiRef = useRef<THREE.HemisphereLight>(null);
   // Read scene/renderer through `get()` or the frame state, never mutate hook return values directly.
@@ -33,7 +37,8 @@ export function MoodRig({ mood, fogScale = 0.35, shadowCentre = [0, 0, 0], shado
 
   useLayoutEffect(() => {
     const { scene } = get();
-    const fog = new THREE.FogExp2(liveMood.fogColor.getHex(), liveMood.fogDensity * fogScale);
+    const live = liveMoodFor(scope);
+    const fog = new THREE.FogExp2(live.fogColor.getHex(), live.fogDensity * fogScale);
     scene.fog = fog;
     const sun = sunRef.current;
     if (sun) {
@@ -44,14 +49,15 @@ export function MoodRig({ mood, fogScale = 0.35, shadowCentre = [0, 0, 0], shado
       scene.fog = null;
       if (sun) scene.remove(sun.target);
     };
-  }, [get, fogScale, cx, cy, cz]);
+  }, [get, scope, fogScale, cx, cy, cz]);
 
   useFrame(({ scene, gl }, delta) => {
+    const liveMood = liveMoodFor(scope);
     if (!snapped.current) {
-      snapMood(mood);
+      snapMood(mood, liveMood);
       snapped.current = true;
     } else {
-      stepMood(mood, 1 - Math.exp(-delta * 1.6));
+      stepMood(mood, 1 - Math.exp(-delta * rate), liveMood);
     }
     const fog = scene.fog as THREE.FogExp2 | null;
     if (fog) {

@@ -4,7 +4,8 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { mulberry32 } from "@/lib/plates";
-import { liveMood } from "./mood";
+import { liveMoodFor } from "./mood";
+import { useMoodScope } from "./mood-context";
 
 const ridgeVertex = /* glsl */ `
 varying float vY;
@@ -112,8 +113,10 @@ export function HimalayanRidges({ floor = -12, mistInner = 70 }: { floor?: numbe
   );
   const mats = useRef<(THREE.ShaderMaterial | null)[]>([]);
   const mistRef = useRef<THREE.ShaderMaterial>(null);
+  const scope = useMoodScope();
 
   useFrame(({ clock }) => {
+    const liveMood = liveMoodFor(scope);
     near.copy(ridgeDark).lerp(liveMood.fogColor, 0.18).lerp(liveMood.zenith, 0.12);
     const mistAmount = THREE.MathUtils.clamp(liveMood.fogDensity * 45, 0.15, 0.95);
     rings.forEach((ring, i) => {

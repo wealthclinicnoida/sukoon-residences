@@ -22,23 +22,13 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getUnit } from "@/data/residences";
 import { exteriorMoods } from "@/data/tours";
 import type { ExploreState } from "@/lib/routes";
-import { resetTextureClient } from "@/lib/texture-client";
-import { disposeAllTextureSets } from "@/lib/textures";
-import { disposeGeometries } from "@/components/three/geometry";
-import { disposeMaterials } from "@/components/three/materials";
+import { releaseGpuCaches } from "@/components/three/gpu";
 import { WebGLBoundary } from "@/components/three/WebGLBoundary";
 import { CutawayScene } from "./CutawayScene";
 import { useExploreStore } from "./explore-store";
 import { ExteriorScene } from "./exterior/ExteriorScene";
 import { stageKey } from "./stage-key";
 import { TourScene } from "./TourScene";
-
-function releaseGpuCaches() {
-  disposeMaterials();
-  disposeGeometries();
-  disposeAllTextureSets();
-  resetTextureClient();
-}
 
 /** Lifts the veil a few frames after a scene (or a new room) has actually rendered. */
 function SceneReady({ token }: { token: string }) {

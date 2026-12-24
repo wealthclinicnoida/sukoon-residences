@@ -147,13 +147,24 @@ export const useSanctuaryStore = create<SanctuaryState>()(
           set((s) => {
             const previous = s.past.at(-1);
             if (!previous) return s;
-            return { design: previous, past: s.past.slice(0, -1), future: [s.design, ...s.future].slice(0, HISTORY_LIMIT), gestureStart: null };
+            // Room and unit are navigation (setRoom/setUnit keep no history): undo leaves them where they are.
+            return {
+              design: { ...previous, room: s.design.room, unitId: s.design.unitId },
+              past: s.past.slice(0, -1),
+              future: [s.design, ...s.future].slice(0, HISTORY_LIMIT),
+              gestureStart: null,
+            };
           }),
         redo: () =>
           set((s) => {
             const [next, ...rest] = s.future;
             if (!next) return s;
-            return { design: next, past: [...s.past, s.design].slice(-HISTORY_LIMIT), future: rest, gestureStart: null };
+            return {
+              design: { ...next, room: s.design.room, unitId: s.design.unitId },
+              past: [...s.past, s.design].slice(-HISTORY_LIMIT),
+              future: rest,
+              gestureStart: null,
+            };
           }),
 
         saveDesign: (name) => {

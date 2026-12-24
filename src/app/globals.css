@@ -868,6 +868,39 @@ html:not([data-cursor="on"]) .custom-cursor {
   }
 }
 
+/* Decor Studio colour-temperature slider: a square thumb on a 2400–4000K gradient track. */
+.studio-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border: 1px solid var(--color-hairline-dark);
+  border-radius: 0;
+  background-color: var(--color-navy-deep);
+  cursor: pointer;
+}
+.studio-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 22px;
+  border-radius: 0;
+  border: 1px solid var(--color-alabaster);
+  background: var(--color-navy-deep);
+  box-shadow: inset 0 0 0 3px var(--color-navy-deep), inset 0 0 0 10px var(--color-bronze);
+}
+.studio-range::-moz-range-thumb {
+  width: 14px;
+  height: 20px;
+  border-radius: 0;
+  border: 1px solid var(--color-alabaster);
+  background: var(--color-bronze);
+}
+.studio-range::-moz-range-track {
+  height: 6px;
+  border-radius: 0;
+  background: transparent;
+}
+
 /* Hero scroll cue. */
 .scroll-cue {
   animation: scroll-cue 2.6s var(--ease-architectural) infinite;

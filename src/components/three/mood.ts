@@ -1,9 +1,12 @@
 /**
- * The live, interpolated lighting state shared by everything in the active canvas
- * (sky dome, ridges, mist, building glazing, interior glow). MoodRig eases it toward
- * the selected LightingMood every frame; other components only read it.
+ * The live, interpolated lighting state shared by everything in a scene (sky dome,
+ * ridges, mist, building glazing, interior glow). MoodRig eases it toward the
+ * selected LightingMood every frame; other components only read it.
  *
- * One canvas is alive at a time, so a module singleton is enough.
+ * One canvas is alive at a time. Inside it, each scene reads its state through a
+ * scope (see mood-context.ts): "main" is the singleton below, used by /explore; the
+ * studio's split-screen compare renders a second scene in the "compare" scope, so
+ * the two halves can show different times of day in the same frame.
  */
 import * as THREE from "three";
 import type { LightingMood } from "@/data/tours";
@@ -54,7 +57,7 @@ function targetOf(m: LightingMood) {
   };
 }
 
-export const liveMood: LiveMood = targetOf({
+const FALLBACK: LightingMood = {
   id: "dawn-mist",
   label: "",
   caption: "",
@@ -65,35 +68,52 @@ export const liveMood: LiveMood = targetOf({
   interiorGlow: 0.55,
   kelvin: 2700,
   exposure: 0.95,
-});
+};
 
-const targets = new Map<string, ReturnType<typeof targetOf>>();
+/** A fresh live state, starting at `m`. */
+export function createLiveMood(m: LightingMood = FALLBACK): LiveMood {
+  return targetOf(m);
+}
+
+export const liveMood: LiveMood = createLiveMood();
+
+const scopes = new Map<string, LiveMood>([["main", liveMood]]);
+
+/** Live state for a scope ("main" is `liveMood`). Read it inside frame callbacks, never in render. */
+export function liveMoodFor(scope = "main"): LiveMood {
+  let m = scopes.get(scope);
+  if (!m) scopes.set(scope, (m = createLiveMood()));
+  return m;
+}
+
+// Keyed by mood object: studio lighting builds several moods that share an exterior id.
+const targets = new WeakMap<LightingMood, ReturnType<typeof targetOf>>();
 
 function cachedTarget(m: LightingMood) {
-  let t = targets.get(m.id);
-  if (!t) targets.set(m.id, (t = targetOf(m)));
+  let t = targets.get(m);
+  if (!t) targets.set(m, (t = targetOf(m)));
   return t;
 }
 
 /** Jump straight to a mood (first frame of a scene). */
-export function snapMood(m: LightingMood): void {
-  stepMood(m, 1);
+export function snapMood(m: LightingMood, live: LiveMood = liveMood): void {
+  stepMood(m, 1, live);
 }
 
-/** Ease the live state toward `m`. `t` is the blend for this frame (0–1). */
-export function stepMood(m: LightingMood, t: number): void {
+/** Ease a live state toward `m`. `t` is the blend for this frame (0–1). */
+export function stepMood(m: LightingMood, t: number, live: LiveMood = liveMood): void {
   const target = cachedTarget(m);
-  liveMood.zenith.lerp(target.zenith, t);
-  liveMood.horizon.lerp(target.horizon, t);
-  liveMood.fogColor.lerp(target.fogColor, t);
-  liveMood.fogDensity += (target.fogDensity - liveMood.fogDensity) * t;
-  liveMood.sunDir.lerp(target.sunDir, t).normalize();
-  liveMood.sunColor.lerp(target.sunColor, t);
-  liveMood.sunIntensity += (target.sunIntensity - liveMood.sunIntensity) * t;
-  liveMood.ambientColor.lerp(target.ambientColor, t);
-  liveMood.ambientIntensity += (target.ambientIntensity - liveMood.ambientIntensity) * t;
-  liveMood.glowColor.lerp(target.glowColor, t);
-  liveMood.glow += (target.glow - liveMood.glow) * t;
-  liveMood.exposure += (target.exposure - liveMood.exposure) * t;
-  liveMood.stars += (target.stars - liveMood.stars) * t;
+  live.zenith.lerp(target.zenith, t);
+  live.horizon.lerp(target.horizon, t);
+  live.fogColor.lerp(target.fogColor, t);
+  live.fogDensity += (target.fogDensity - live.fogDensity) * t;
+  live.sunDir.lerp(target.sunDir, t).normalize();
+  live.sunColor.lerp(target.sunColor, t);
+  live.sunIntensity += (target.sunIntensity - live.sunIntensity) * t;
+  live.ambientColor.lerp(target.ambientColor, t);
+  live.ambientIntensity += (target.ambientIntensity - live.ambientIntensity) * t;
+  live.glowColor.lerp(target.glowColor, t);
+  live.glow += (target.glow - live.glow) * t;
+  live.exposure += (target.exposure - live.exposure) * t;
+  live.stars += (target.stars - live.stars) * t;
 }

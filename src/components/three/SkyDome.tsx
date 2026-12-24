@@ -3,7 +3,8 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import * as THREE from "three";
-import { liveMood } from "./mood";
+import { liveMoodFor } from "./mood";
+import { useMoodScope } from "./mood-context";
 
 const vertex = /* glsl */ `
 varying vec3 vDir;
@@ -49,8 +50,10 @@ void main() {
 /** Gradient sky with a soft sun and a twilight star field, driven by `liveMood`. Network-free. */
 export function SkyDome({ radius = 1500 }: { radius?: number }) {
   const matRef = useRef<THREE.ShaderMaterial>(null);
+  const scope = useMoodScope();
 
   useFrame(() => {
+    const liveMood = liveMoodFor(scope);
     const u = matRef.current?.uniforms;
     if (!u) return;
     (u.uZenith.value as THREE.Color).copy(liveMood.zenith);

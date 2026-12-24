@@ -5,11 +5,14 @@
  * their extents (min/max in metres) rather than centre and size, which keeps the
  * furniture definitions readable against the plan dimensions.
  */
-import type { ThreeEvent } from "@react-three/fiber";
+import { useFrame, type ThreeEvent } from "@react-three/fiber";
+import { useRef } from "react";
 import * as THREE from "three";
 import type { MaterialPresetId } from "@/data/materials";
-import { cachedGeometry, cylinder, metricBox } from "@/components/three/geometry";
+import { cachedGeometry, cylinder, metricBox, metricPlane } from "@/components/three/geometry";
 import { customMaterial, presetMaterial } from "@/components/three/materials";
+import { liveMoodFor } from "@/components/three/mood";
+import { useMoodScope } from "@/components/three/mood-context";
 
 export type Mat = MaterialPresetId | THREE.Material | THREE.Material[];
 
@@ -72,6 +75,75 @@ export function Rod({ from, to, y, r, m }: { from: readonly [number, number]; to
   );
 }
 
+const k3 = (n: number) => Math.round(n * 1000) / 1000;
+
+/**
+ * Annular sector extruded upward (curved sofa seats, barrel backs). Angles in
+ * degrees about `at`, measured from east (+x) toward south (+z).
+ */
+export function ArcBand({ at, r, y, deg, m, cast = true }: { at: readonly [number, number]; r: Range; y: Range; deg: Range; m: Mat; cast?: boolean }) {
+  const [r0, r1] = r;
+  const [a0, a1] = deg;
+  const h = y[1] - y[0];
+  const geometry = cachedGeometry(`arc|${k3(r0)}|${k3(r1)}|${k3(h)}|${k3(a0)}|${k3(a1)}`, () => {
+    const steps = Math.max(8, Math.round(Math.abs(a1 - a0) / 6));
+    const point = (radius: number, angle: number) => {
+      const t = THREE.MathUtils.degToRad(angle);
+      // Shape y maps to world −z once the mesh is turned to stand on the floor.
+      return new THREE.Vector2(radius * Math.cos(t), -radius * Math.sin(t));
+    };
+    const outline: THREE.Vector2[] = [];
+    for (let i = 0; i <= steps; i++) outline.push(point(r1, a0 + ((a1 - a0) * i) / steps));
+    for (let i = steps; i >= 0; i--) outline.push(point(r0, a0 + ((a1 - a0) * i) / steps));
+    return new THREE.ExtrudeGeometry(new THREE.Shape(outline), { depth: h, bevelEnabled: false, curveSegments: 1 });
+  });
+  return <mesh position={[at[0], y[0], at[1]]} rotation-x={-Math.PI / 2} geometry={geometry} material={resolve(m)} castShadow={cast} receiveShadow />;
+}
+
+/** Elliptical slab (oval table tops, drum stools): radii along x and z. */
+export function Oval({ at, y, rx, rz, m, cast = true }: { at: readonly [number, number]; y: Range; rx: number; rz: number; m: Mat; cast?: boolean }) {
+  const h = y[1] - y[0];
+  return <mesh position={[at[0], (y[0] + y[1]) / 2, at[1]]} scale={[rx, 1, rz]} geometry={cylinder(1, 1, h, 40)} material={resolve(m)} castShadow={cast} receiveShadow />;
+}
+
+/**
+ * Light source that follows the room's colour temperature and dimming (the live
+ * mood's glow colour): cove LED strips, pendant diffusers. `base` is the share of
+ * brightness that remains with the lights at their lowest.
+ */
+export function GlowBox({ x, y, z, gain = 1, base = 0.35 }: { x: Range; y: Range; z: Range; gain?: number; base?: number }) {
+  const scope = useMoodScope();
+  const ref = useRef<THREE.Mesh>(null);
+  useFrame(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const live = liveMoodFor(scope);
+    (mesh.material as THREE.MeshBasicMaterial).color.copy(live.glowColor).multiplyScalar(gain * (base + (1 - base) * live.glow));
+  });
+  return (
+    <mesh ref={ref} position={[(x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2]} geometry={metricBox(x[1] - x[0], y[1] - y[0], z[1] - z[0])}>
+      <meshBasicMaterial toneMapped={false} />
+    </mesh>
+  );
+}
+
+/** Additive wash of light on a ceiling, facing down, at height `y`. */
+export function GlowWash({ x, z, y, gain = 0.4, base = 0.35 }: { x: Range; z: Range; y: number; gain?: number; base?: number }) {
+  const scope = useMoodScope();
+  const ref = useRef<THREE.Mesh>(null);
+  useFrame(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const live = liveMoodFor(scope);
+    (mesh.material as THREE.MeshBasicMaterial).color.copy(live.glowColor).multiplyScalar(gain * (base + (1 - base) * live.glow));
+  });
+  return (
+    <mesh ref={ref} rotation-x={Math.PI / 2} position={[(x[0] + x[1]) / 2, y, (z[0] + z[1]) / 2]} geometry={metricPlane(x[1] - x[0], z[1] - z[0])} renderOrder={2}>
+      <meshBasicMaterial toneMapped={false} transparent blending={THREE.AdditiveBlending} depthWrite={false} />
+    </mesh>
+  );
+}
+
 /** Low-poly foliage blob (olive canopy, bonsai, planting). */
 export function Foliage({ at, r, tone = "olive" }: { at: readonly [number, number, number]; r: number; tone?: "olive" | "pine" | "grass" }) {
   const color = tone === "pine" ? "#2F3E35" : tone === "grass" ? "#6E7A55" : "#5E6B4A";
@@ -86,6 +158,8 @@ export const sheer = () =>
 export const firelight = () => customMaterial("firelight", () => new THREE.MeshBasicMaterial({ color: "#FFB066", toneMapped: false }));
 
 export const lampGlow = () => customMaterial("lamp-glow", () => new THREE.MeshBasicMaterial({ color: "#FFD9A3", toneMapped: false }));
+
+export const terracotta = () => customMaterial("terracotta", () => new THREE.MeshStandardMaterial({ color: "#A8623F", roughness: 0.92 }));
 
 export const shadowGap = () => customMaterial("shadow-gap", () => new THREE.MeshStandardMaterial({ color: "#1A1714", roughness: 1 }));
 

@@ -8,7 +8,9 @@ import type { MaterialPresetId } from "@/data/materials";
 import type { PlanRoom } from "@/data/residences";
 import { metricBox, metricPlane } from "@/components/three/geometry";
 import { customMaterial, presetMaterial } from "@/components/three/materials";
-import { liveMood } from "@/components/three/mood";
+import { liveMoodFor } from "@/components/three/mood";
+import { useMoodScope } from "@/components/three/mood-context";
+import { CeilingFeature } from "./CeilingFeature";
 import { LowerFurnishings, UpperFurnishings } from "./Furnishings";
 import {
   LOWER_CEILING_Y,
@@ -21,11 +23,14 @@ import {
   floorFinish,
   floorY,
   planFor,
+  roomBelow,
   wallFinish,
   wallPieces,
   wallsFor,
+  type FinishOverrides,
   type WallSpec,
 } from "./layout";
+import type { ResidenceOverrides } from "./overrides";
 import { Bx } from "./parts";
 
 export interface RoomHandlers {
@@ -40,6 +45,8 @@ interface ShowResidenceProps extends RoomHandlers {
   cut?: number | null;
   /** Ceilings, roof and the building around the villa (360° tour). */
   enclosed?: boolean;
+  /** Decor Studio choices for one room. Omitted: the residence exactly as shown. */
+  overrides?: ResidenceOverrides;
 }
 
 const pm = (id: MaterialPresetId) => presetMaterial(id);
@@ -73,10 +80,10 @@ function GlassRun({ wall, s, e, b, t }: { wall: WallSpec; s: number; e: number; 
   );
 }
 
-function sideMaterials(wall: WallSpec): THREE.Material[] {
+function sideMaterials(wall: WallSpec, finishes?: FinishOverrides): THREE.Material[] {
   // BoxGeometry face order: +x, −x, +y, −y, +z, −z.
-  const a = pm(wallFinish(wall.sideA));
-  const b = pm(wallFinish(wall.sideB));
+  const a = pm(wallFinish(wall.sideA, finishes));
+  const b = pm(wallFinish(wall.sideB, finishes));
   const edge = wall.sideB && wall.sideB.kind !== "deck" ? b : a;
   return wall.orient === "h" ? [edge, edge, edge, edge, b, a] : [b, a, edge, edge, edge, edge];
 }
@@ -89,9 +96,9 @@ function SolidRun({ wall, s, e, b, t, materials }: { wall: WallSpec; s: number; 
   return <mesh position={position} geometry={geometry} material={materials} castShadow receiveShadow />;
 }
 
-function Wall({ wall, cut }: { wall: WallSpec; cut: number | null }) {
+function Wall({ wall, cut, finishes }: { wall: WallSpec; cut: number | null; finishes?: FinishOverrides }) {
   const pieces = wallPieces(wall, cut);
-  const materials = useMemo(() => sideMaterials(wall), [wall]);
+  const materials = useMemo(() => sideMaterials(wall, finishes), [wall, finishes]);
   if (wall.kind === "glazing" || wall.kind === "balustrade" || wall.kind === "low-glass") {
     return (
       <group>
@@ -135,9 +142,10 @@ interface FloorProps {
   level: CutawayLevelId;
   room: PlanRoom;
   handlers: RoomHandlers;
+  finishes?: FinishOverrides;
 }
 
-function RoomFloor({ level, room, handlers }: FloorProps) {
+function RoomFloor({ level, room, handlers, finishes }: FloorProps) {
   const { x, y, w, d } = room.rect;
   const events = {
     onPointerOver: handlers.onRoomOver
@@ -161,12 +169,13 @@ function RoomFloor({ level, room, handlers }: FloorProps) {
   }
 
   if (level === "sky-villa-lower") {
-    return <mesh rotation-x={-Math.PI / 2} position={[x + w / 2, 0.002, y + d / 2]} geometry={metricPlane(w, d)} material={pm(floorFinish(room))} receiveShadow {...events} />;
+    return <mesh rotation-x={-Math.PI / 2} position={[x + w / 2, 0.002, y + d / 2]} geometry={metricPlane(w, d)} material={pm(floorFinish(room, finishes))} receiveShadow {...events} />;
   }
 
   // Upper level: a 200 mm slab whose top is this floor and whose underside is the ceiling below.
-  const below: MaterialPresetId = room.kind === "deck" ? "ceiling-cedar" : "ceiling-plaster";
-  const materials = slabMaterials(floorFinish(room), below);
+  const under = finishes ? roomBelow(room) : null;
+  const below: MaterialPresetId = (under && finishes?.[under.id]?.ceiling) || (room.kind === "deck" ? "ceiling-cedar" : "ceiling-plaster");
+  const materials = slabMaterials(floorFinish(room, finishes), below);
   const slab = (sx: number, sw: number, sz: number, sd: number, key: string) => (
     <mesh key={key} position={[sx + sw / 2, UPPER_FLOOR_Y - 0.1, sz + sd / 2]} geometry={metricBox(sw, 0.2, sd)} material={materials} castShadow receiveShadow {...events} />
   );
@@ -195,7 +204,7 @@ function RoomFloor({ level, room, handlers }: FloorProps) {
   return slab(x, w, y, d, "slab");
 }
 
-function Ceilings({ level }: { level: CutawayLevelId }) {
+function Ceilings({ level, finishes }: { level: CutawayLevelId; finishes?: FinishOverrides }) {
   if (level !== "sky-villa-upper") return null;
   const roof = pm("facade-limestone");
   return (
@@ -205,7 +214,7 @@ function Ceilings({ level }: { level: CutawayLevelId }) {
         .map((room) => {
           const { x, y, w, d } = room.rect;
           const top = ceilingY(level, room);
-          const finish = room.kind === "void" ? ceilingFinish({ ...room, id: "living-pavilion" }) : ceilingFinish(room);
+          const finish = ceilingFinish(room, finishes);
           return (
             <group key={room.id}>
               <mesh rotation-x={Math.PI / 2} position={[x + w / 2, top - 0.001, y + d / 2]} geometry={metricPlane(w, d)} material={pm(finish)} receiveShadow />
@@ -250,7 +259,9 @@ const LAMPS: Record<CutawayLevelId, LampSpec[]> = {
 function InteriorLights({ level }: { level: CutawayLevelId }) {
   const lamps = LAMPS[level];
   const refs = useRef<(THREE.PointLight | null)[]>([]);
+  const scope = useMoodScope();
   useFrame(() => {
+    const liveMood = liveMoodFor(scope);
     lamps.forEach((lamp, i) => {
       const light = refs.current[i];
       if (!light) return;
@@ -298,31 +309,44 @@ function Surroundings() {
 
 /* ------------------------------------------------------------------ */
 
-function Level({ level, cut, enclosed, handlers }: { level: CutawayLevelId; cut: number | null; enclosed: boolean; handlers: RoomHandlers }) {
+interface LevelProps {
+  level: CutawayLevelId;
+  cut: number | null;
+  enclosed: boolean;
+  handlers: RoomHandlers;
+  overrides?: ResidenceOverrides;
+}
+
+function Level({ level, cut, enclosed, handlers, overrides }: LevelProps) {
   const plan = planFor(level);
   const walls = useMemo(() => wallsFor(level), [level]);
+  const finishes = overrides?.finishes;
+  const furnishing = overrides?.furnishing;
+  const feature = overrides?.ceiling;
+  const featureRoom = feature ? plan.rooms.find((r) => r.id === feature.room) : undefined;
   return (
     <group>
       {level === "sky-villa-lower" && <Bx x={[0, RESIDENCE_WIDTH]} y={[-0.45, 0]} z={[0, RESIDENCE_DEPTH]} m="facade-limestone" />}
       {plan.rooms.map((room) => (
-        <RoomFloor key={room.id} level={level} room={room} handlers={handlers} />
+        <RoomFloor key={room.id} level={level} room={room} handlers={handlers} finishes={finishes} />
       ))}
       {walls.map((w) => (
-        <Wall key={w.id} wall={w} cut={cut} />
+        <Wall key={w.id} wall={w} cut={cut} finishes={finishes} />
       ))}
-      {enclosed && <Ceilings level={level} />}
-      <group position-y={floorY(level)}>{level === "sky-villa-lower" ? <LowerFurnishings /> : <UpperFurnishings />}</group>
+      {enclosed && <Ceilings level={level} finishes={finishes} />}
+      {enclosed && feature && featureRoom && <CeilingFeature rect={featureRoom.rect} top={ceilingY(level, featureRoom)} form={feature.form} />}
+      <group position-y={floorY(level)}>{level === "sky-villa-lower" ? <LowerFurnishings config={furnishing} /> : <UpperFurnishings config={furnishing} />}</group>
       <InteriorLights level={level} />
     </group>
   );
 }
 
-export function ShowResidence({ levels, cut = null, enclosed = true, onRoomOver, onRoomOut, onRoomClick }: ShowResidenceProps) {
+export function ShowResidence({ levels, cut = null, enclosed = true, overrides, onRoomOver, onRoomOut, onRoomClick }: ShowResidenceProps) {
   const handlers = useMemo(() => ({ onRoomOver, onRoomOut, onRoomClick }), [onRoomOver, onRoomOut, onRoomClick]);
   return (
     <group>
       {levels.map((level) => (
-        <Level key={level} level={level} cut={cut} enclosed={enclosed} handlers={handlers} />
+        <Level key={level} level={level} cut={cut} enclosed={enclosed} handlers={handlers} overrides={overrides} />
       ))}
       {enclosed && <Surroundings />}
     </group>
