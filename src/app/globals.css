@@ -679,6 +679,195 @@ html:not([data-cursor="on"]) .custom-cursor {
   }
 }
 
+/* ---------------- /explore overlays ---------------- */
+
+/* Beacons: the round mark is the radar dot; its label keeps 0px corners.
+   The label is absolutely placed so drei's <Html center> centres the dot itself. */
+.beacon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--color-alabaster);
+  cursor: pointer;
+  transition: opacity 400ms var(--ease-architectural);
+  -webkit-tap-highlight-color: transparent;
+}
+.beacon[data-visible="0"] {
+  opacity: 0;
+  pointer-events: none;
+}
+.beacon-dot {
+  position: relative;
+  display: inline-flex;
+  width: 2rem;
+  height: 2rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-bronze);
+  border-radius: 9999px;
+  background: rgba(7, 18, 36, 0.78);
+  font-size: 11px;
+  box-shadow: 0 0 0 4px rgba(168, 139, 93, 0.14);
+  transition:
+    background-color 300ms var(--ease-architectural),
+    color 300ms var(--ease-architectural),
+    transform 300ms var(--ease-architectural);
+}
+.beacon-dot::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 1px solid var(--color-bronze);
+  border-radius: 9999px;
+  pointer-events: none;
+  animation: beacon-pulse 2.4s var(--ease-architectural) infinite;
+}
+.beacon:hover .beacon-dot,
+.beacon:focus-visible .beacon-dot,
+.beacon[data-active="true"] .beacon-dot {
+  background: var(--color-bronze);
+  color: var(--color-navy-deep);
+}
+.beacon-label {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 0.55rem);
+  white-space: nowrap;
+  border: 1px solid var(--color-hairline-dark);
+  background: rgba(13, 27, 51, 0.9);
+  padding: 0.3rem 0.55rem;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0;
+  transform: translate(-4px, -50%);
+  pointer-events: none;
+  transition:
+    opacity 300ms var(--ease-architectural),
+    transform 300ms var(--ease-architectural);
+}
+.beacon:hover .beacon-label,
+.beacon:focus-visible .beacon-label,
+.beacon[data-active="true"] .beacon-label {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+/* Portals are wayfinding: larger, alabaster, labelled at all times. */
+.beacon-portal .beacon-dot {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-color: rgba(244, 241, 234, 0.75);
+  background: rgba(7, 18, 36, 0.55);
+  box-shadow: 0 0 0 5px rgba(244, 241, 234, 0.1);
+  backdrop-filter: blur(6px);
+}
+.beacon-portal .beacon-dot::after {
+  border-color: rgba(244, 241, 234, 0.6);
+}
+.beacon-portal:hover .beacon-dot,
+.beacon-portal:focus-visible .beacon-dot {
+  background: var(--color-alabaster);
+  color: var(--color-navy-deep);
+}
+.beacon-portal .beacon-label {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+.beacon-pin .beacon-dot {
+  width: 1.65rem;
+  height: 1.65rem;
+}
+.beacon-pin .beacon-dot svg {
+  transition: transform 300ms var(--ease-architectural);
+}
+.beacon-pin[data-active="true"] .beacon-dot svg {
+  transform: rotate(45deg);
+}
+
+/* Cutaway room labels. */
+.cutaway-label {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  white-space: nowrap;
+  border: 1px solid var(--color-hairline-dark);
+  background: rgba(13, 27, 51, 0.9);
+  padding: 0.4rem 0.6rem;
+  color: var(--color-alabaster);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 300ms var(--ease-architectural),
+    background-color 300ms var(--ease-architectural);
+}
+.cutaway-label:hover,
+.cutaway-label:focus-visible,
+.cutaway-label[data-active="true"] {
+  border-color: var(--color-bronze);
+  background: rgba(16, 32, 58, 0.97);
+}
+.cutaway-label-name {
+  font-size: 12px;
+  letter-spacing: 0.03em;
+}
+.cutaway-label-meta {
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--color-bronze);
+}
+.cutaway-label-quiet {
+  cursor: default;
+  border-color: transparent;
+  background: rgba(7, 18, 36, 0.55);
+  padding: 0.15rem 0.35rem;
+}
+.cutaway-label-quiet .cutaway-label-name {
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-stone-muted);
+}
+
+/* Pickable rooms and units on the SVG plans. */
+.plan-room > rect:first-child {
+  transition:
+    stroke 300ms var(--ease-architectural),
+    fill 300ms var(--ease-architectural);
+}
+.plan-room[data-pick]:hover > rect:first-child {
+  stroke: var(--color-bronze);
+  fill: rgba(168, 139, 93, 0.2);
+}
+.plan-room:focus-visible > rect:first-child {
+  stroke: var(--color-bronze);
+  stroke-width: 2px;
+}
+
+/* Full-stage fade for mode and room changes. */
+.explore-veil {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 380ms var(--ease-architectural);
+}
+.explore-veil[data-on="true"] {
+  opacity: 1;
+}
+.explore-fade {
+  animation: explore-fade 520ms var(--ease-architectural) both;
+}
+@keyframes explore-fade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* Hero scroll cue. */
 .scroll-cue {
   animation: scroll-cue 2.6s var(--ease-architectural) infinite;
@@ -709,6 +898,8 @@ html:not([data-cursor="on"]) .custom-cursor {
   .intro-rise,
   .parallax-plate,
   .beacon-pulse,
+  .beacon-dot::after,
+  .explore-fade,
   .scroll-cue,
   .sound-bars[data-on] span {
     animation: none;
