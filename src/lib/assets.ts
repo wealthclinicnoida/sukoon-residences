@@ -15,6 +15,8 @@ export interface PlateSpec {
   /** Light source position, 0–1 in the frame. */
   light?: { x: number; y: number };
   mist?: number;
+  /** Interior plates only: plank joints (timber) or large-format slab joints (stone). */
+  floor?: "planks" | "slabs";
   seed: number;
 }
 
@@ -41,8 +43,8 @@ const slots = [
   { id: "hero", label: "Hero", alt: "Sukoon Residences on a Himalayan foothill at dawn, mist in the valley below", aspect: 16 / 9, recommended: "3840 × 2160 .webp (hero render or drone still)", plate: { kind: "ridge", palette: DAWN, light: { x: 0.72, y: 0.3 }, mist: 0.7, seed: 11 } },
   { id: "manifesto", label: "Manifesto", alt: "Limestone and cedar terraces stepping into the forest", aspect: 4 / 5, recommended: "1600 × 2000 .webp (architectural detail)", plate: { kind: "forest", palette: FOREST, light: { x: 0.3, y: 0.2 }, mist: 0.4, seed: 23 } },
   { id: "pause-courtyard", label: "Pause band", alt: "A still reflection pool in the arrival courtyard", aspect: 21 / 9, recommended: "3840 × 1646 .webp (courtyard or water still)", plate: { kind: "water", palette: GOLD, light: { x: 0.5, y: 0.25 }, mist: 0.5, seed: 37 } },
-  { id: "studio-before", label: "Studio before", alt: "Living pavilion finished in Japandi Teak", aspect: 16 / 10, recommended: "2400 × 1500 .webp (interior render)", plate: { kind: "interior", palette: ["#E7DFD0", "#CDB89A", "#B48C5F", "#7A6048", "#3F3328"], light: { x: 0.2, y: 0.3 }, seed: 41 } },
-  { id: "studio-after", label: "Studio after", alt: "Living pavilion finished in Wabi-Sabi Travertine", aspect: 16 / 10, recommended: "2400 × 1500 .webp (interior render, same camera)", plate: { kind: "interior", palette: ["#EFE7DA", "#D8C9AF", "#C2A68E", "#B07B5B", "#5E4A3C"], light: { x: 0.2, y: 0.3 }, seed: 41 } },
+  { id: "studio-before", label: "Studio before", alt: "Living pavilion finished in Japandi Teak", aspect: 16 / 10, recommended: "2400 × 1500 .webp (interior render)", plate: { kind: "interior", palette: ["#E7DFD0", "#CDB89A", "#B48C5F", "#7A6048", "#3F3328"], light: { x: 0.2, y: 0.3 }, floor: "planks", seed: 41 } },
+  { id: "studio-after", label: "Studio after", alt: "Living pavilion finished in Wabi-Sabi Travertine", aspect: 16 / 10, recommended: "2400 × 1500 .webp (interior render, same camera)", plate: { kind: "interior", palette: ["#EFE7DA", "#D8C9AF", "#C2A68E", "#B07B5B", "#5E4A3C"], light: { x: 0.2, y: 0.3 }, floor: "slabs", seed: 41 } },
   { id: "closing", label: "Closing band", alt: "The Ganga valley at dusk from the ridge deck", aspect: 16 / 9, recommended: "3840 × 2160 .webp", plate: { kind: "ridge", palette: NAVY, light: { x: 0.5, y: 0.6 }, mist: 0.5, seed: 53 } },
   { id: "og-default", label: "Open Graph", alt: "Sukoon Residences, Rishikesh", aspect: 1200 / 630, recommended: "1200 × 630 .jpg", plate: { kind: "ridge", palette: DAWN, light: { x: 0.7, y: 0.35 }, mist: 0.6, seed: 61 } },
 

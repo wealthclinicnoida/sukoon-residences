@@ -27,12 +27,15 @@ export const project = {
     pause: "The joy of doing nothing and feeling everything.",
     /** Deck slides 5–6. */
     tourInvite: { lead: "RECLA(I)M", sub: "Your Life" },
-    /**
-     * Deck slides 7–8 read RECLA(I)M / YOUR SANCTUARY. The empty-bracket RECLA( )M
-     * is a brief-level device (the pause), not a deck element.
-     */
-    studioInvite: { lead: "RECLA( )M", deckLead: "RECLA(I)M", sub: "Your Sanctuary" },
+    /** Deck slides 7–8. */
+    studioInvite: { lead: "RECLA(I)M", sub: "Your Sanctuary" },
   },
+
+  /**
+   * The empty pause brackets "( )" are a motion device only (preloader, dividers,
+   * loading states). Written headlines always use the deck spelling RECLA(I)M.
+   */
+  pauseDevice: "( )",
 
   /**
    * `1001` appeared in the build brief but is not in the brand deck.
