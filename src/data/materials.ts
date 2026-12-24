@@ -1,0 +1,109 @@
+/**
+ * Physical material presets shared by the exterior, the tours and the studio.
+ * Textured presets reference a procedural `TextureKind`; untextured ones are
+ * plain PBR (metals, glass, emissive). Values are tuned for MeshPhysicalMaterial.
+ */
+import type { TextureKind } from "@/lib/texture-synth";
+
+export type MaterialPresetId =
+  // Floors
+  | "floor-travertine"
+  | "floor-oak"
+  | "floor-river-stone"
+  | "floor-terrazzo"
+  // Walls
+  | "wall-limewash"
+  | "wall-clay"
+  | "wall-fluted-timber"
+  | "wall-sage-plaster"
+  // Ceilings
+  | "ceiling-plaster"
+  | "ceiling-cedar"
+  // Upholstery
+  | "fabric-linen"
+  | "fabric-boucle"
+  | "fabric-saddle-leather"
+  | "fabric-charcoal-linen"
+  // Tables and casegoods
+  | "stone-travertine-block"
+  | "wood-walnut"
+  | "wood-ash"
+  // Rugs
+  | "rug-jute"
+  | "rug-wool-abstract"
+  // Architecture and exterior
+  | "stone-basalt"
+  | "facade-limestone"
+  | "facade-cedar"
+  | "concrete-board"
+  | "pool-water"
+  // Untextured
+  | "metal-brushed-brass"
+  | "metal-matte-bronze"
+  | "glass-clear"
+  | "glass-warm-glow";
+
+export interface MaterialPreset {
+  id: MaterialPresetId;
+  label: string;
+  /** Procedural texture source; omitted for untextured presets. */
+  texture?: TextureKind;
+  /** Base colour. Tints the texture when present, otherwise the flat colour. */
+  color: string;
+  /** Real-world size covered by one texture tile, metres [u, v]. */
+  tileSizeM?: [number, number];
+  roughness: number;
+  metalness: number;
+  bumpScale?: number;
+  /** Fabric sheen (MeshPhysicalMaterial.sheen). */
+  sheen?: number;
+  clearcoat?: number;
+  /** Glass transmission. */
+  transmission?: number;
+  emissive?: string;
+  emissiveIntensity?: number;
+}
+
+const presets: MaterialPreset[] = [
+  { id: "floor-travertine", label: "Honed Italian Travertine", texture: "travertine", color: "#D8C9AF", tileSizeM: [1.2, 1.2], roughness: 0.55, metalness: 0, bumpScale: 0.6 },
+  { id: "floor-oak", label: "Wide-Plank European Oak", texture: "oak", color: "#B48C5F", tileSizeM: [2.4, 1.2], roughness: 0.56, metalness: 0, bumpScale: 0.5, clearcoat: 0.08 },
+  { id: "floor-river-stone", label: "River Stone Matte (Kota)", texture: "river-stone", color: "#6E766F", tileSizeM: [0.6, 0.6], roughness: 0.68, metalness: 0, bumpScale: 0.4 },
+  { id: "floor-terrazzo", label: "Terrazzo Alabaster", texture: "terrazzo", color: "#ECE6DA", tileSizeM: [1.0, 1.0], roughness: 0.45, metalness: 0, bumpScale: 0.2, clearcoat: 0.2 },
+
+  { id: "wall-limewash", label: "Limewash, Warm Chalk", texture: "limewash", color: "#E7DFD0", tileSizeM: [2.5, 2.5], roughness: 0.9, metalness: 0, bumpScale: 0.6 },
+  { id: "wall-clay", label: "Textured Clay", texture: "clay", color: "#C2A68E", tileSizeM: [1.8, 1.8], roughness: 0.93, metalness: 0, bumpScale: 1.2 },
+  { id: "wall-fluted-timber", label: "Fluted Timber Slats, Smoked Walnut", texture: "fluted-timber", color: "#4F3B2D", tileSizeM: [0.7, 0.7], roughness: 0.56, metalness: 0, bumpScale: 2.4 },
+  { id: "wall-sage-plaster", label: "Muted Sage Plaster", texture: "sage-plaster", color: "#A9B09C", tileSizeM: [2.5, 2.5], roughness: 0.86, metalness: 0, bumpScale: 0.5 },
+
+  { id: "ceiling-plaster", label: "Smooth Plaster", texture: "limewash", color: "#EFEAE0", tileSizeM: [4, 4], roughness: 0.92, metalness: 0, bumpScale: 0.15 },
+  { id: "ceiling-cedar", label: "Exposed Cedar", texture: "walnut", color: "#8A5E3F", tileSizeM: [2.4, 1.2], roughness: 0.6, metalness: 0, bumpScale: 0.4 },
+
+  { id: "fabric-linen", label: "Oat Linen", texture: "linen", color: "#CFC3AD", tileSizeM: [0.25, 0.25], roughness: 0.92, metalness: 0, bumpScale: 0.4, sheen: 0.4 },
+  { id: "fabric-boucle", label: "Cream Bouclé", texture: "boucle", color: "#EEE7DA", tileSizeM: [0.35, 0.35], roughness: 0.96, metalness: 0, bumpScale: 1, sheen: 0.6 },
+  { id: "fabric-saddle-leather", label: "Saddle Leather", texture: "leather", color: "#8A5A3B", tileSizeM: [0.5, 0.5], roughness: 0.5, metalness: 0, bumpScale: 0.3, clearcoat: 0.15 },
+  { id: "fabric-charcoal-linen", label: "Charcoal Linen", texture: "linen", color: "#46443F", tileSizeM: [0.25, 0.25], roughness: 0.94, metalness: 0, bumpScale: 0.4, sheen: 0.3 },
+
+  { id: "stone-travertine-block", label: "Monolithic Travertine", texture: "travertine", color: "#D3C2A5", tileSizeM: [0.9, 0.9], roughness: 0.5, metalness: 0, bumpScale: 0.5 },
+  { id: "wood-walnut", label: "Sculpted Walnut", texture: "walnut", color: "#5B4131", tileSizeM: [1.2, 0.6], roughness: 0.48, metalness: 0, bumpScale: 0.3, clearcoat: 0.12 },
+  { id: "wood-ash", label: "Pale Ash", texture: "ash", color: "#D4C2A3", tileSizeM: [1.2, 0.6], roughness: 0.6, metalness: 0, bumpScale: 0.3 },
+
+  { id: "rug-jute", label: "Hand-Knotted Jute", texture: "jute", color: "#B39B73", tileSizeM: [0.6, 0.6], roughness: 1, metalness: 0, bumpScale: 1.4 },
+  { id: "rug-wool-abstract", label: "Wool Abstract", texture: "wool", color: "#DCD1BF", tileSizeM: [2.4, 2.4], roughness: 1, metalness: 0, bumpScale: 0.6, sheen: 0.5 },
+
+  { id: "stone-basalt", label: "Flamed Basalt", texture: "basalt", color: "#2C2E30", tileSizeM: [1.2, 1.2], roughness: 0.62, metalness: 0, bumpScale: 0.4 },
+  { id: "facade-limestone", label: "Limestone Cladding", texture: "travertine", color: "#E2D6C2", tileSizeM: [3, 3], roughness: 0.7, metalness: 0, bumpScale: 0.4 },
+  { id: "facade-cedar", label: "Dark Cedar Louvres", texture: "fluted-timber", color: "#3B2C22", tileSizeM: [1.2, 1.2], roughness: 0.62, metalness: 0, bumpScale: 1.5 },
+  { id: "concrete-board", label: "Board-Formed Concrete", texture: "concrete", color: "#B4AFA5", tileSizeM: [3, 3], roughness: 0.86, metalness: 0, bumpScale: 0.6 },
+  { id: "pool-water", label: "Infinity Pool Water", texture: "water", color: "#3D5E66", tileSizeM: [4, 4], roughness: 0.04, metalness: 0, clearcoat: 1 },
+
+  { id: "metal-brushed-brass", label: "Brushed Antique Brass", color: "#B08D57", roughness: 0.34, metalness: 1 },
+  { id: "metal-matte-bronze", label: "Matte Bronze", color: "#6F5A43", roughness: 0.55, metalness: 1 },
+  { id: "glass-clear", label: "Low-Iron Glass", color: "#E8F0F0", roughness: 0.02, metalness: 0, transmission: 0.95 },
+  { id: "glass-warm-glow", label: "Backlit Glazing", color: "#F1D9B0", roughness: 0.2, metalness: 0, emissive: "#F4C98A", emissiveIntensity: 1.4 },
+];
+
+export const materialPresets = Object.fromEntries(presets.map((p) => [p.id, p])) as Record<MaterialPresetId, MaterialPreset>;
+
+export function getMaterialPreset(id: MaterialPresetId): MaterialPreset {
+  return materialPresets[id];
+}

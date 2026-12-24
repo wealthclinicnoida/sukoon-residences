@@ -1,0 +1,151 @@
+@import "tailwindcss";
+
+/*
+ * Sukoon design tokens. Keep in step with src/lib/tokens.ts.
+ * Deck-sourced: navy #071224, crest gold #EDB752, taupe #807A64.
+ */
+@theme inline {
+  /* Corners: architectural 0px everywhere. Clearing the radius scale removes rounded-sm…rounded-4xl;
+     rounded-full stays for hotspot beacons and radar dots only. */
+  --radius-*: initial;
+
+  --color-navy-deep: #071224;
+  --color-navy-panel: #0d1b33;
+  --color-navy-raised: #10203a;
+  --color-alabaster: #f4f1ea;
+  --color-travertine: #e8e2d6;
+  --color-taupe: #807a64;
+  --color-taupe-text: #6b6653;
+  --color-ink: #161513;
+  --color-ink-muted: #6e6a61;
+  --color-stone-muted: #b3ae9f;
+  --color-bronze: #a88b5d;
+  --color-bronze-deep: #8c7148;
+  --color-pine: #2f3e35;
+  --color-crest-gold: #edb752;
+  --color-hairline: rgba(22, 21, 19, 0.14);
+  --color-hairline-dark: rgba(244, 241, 234, 0.14);
+
+  --font-display: var(--font-cormorant), "Cormorant Garamond", ui-serif, Georgia, serif;
+  --font-wordmark: var(--font-montserrat), "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, monospace;
+
+  --tracking-wordmark: 0.42em;
+  --tracking-label: 0.24em;
+  --tracking-display: -0.02em;
+
+  --text-display: clamp(3.25rem, 8vw, 8.5rem);
+  --text-display--line-height: 0.92;
+  --text-headline: clamp(2.25rem, 4.6vw, 4.75rem);
+  --text-headline--line-height: 1;
+  --text-label: 0.6875rem;
+  --text-label--line-height: 1.2;
+
+  --ease-architectural: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root {
+  color-scheme: light;
+  --surface: var(--color-alabaster);
+  --on-surface: var(--color-ink);
+  --focus-ring: var(--color-bronze-deep);
+}
+
+/* Dark sections opt in with data-tone="navy" so text and focus rings follow automatically. */
+[data-tone="navy"] {
+  --surface: var(--color-navy-deep);
+  --on-surface: var(--color-alabaster);
+  --focus-ring: var(--color-bronze);
+  color-scheme: dark;
+  background-color: var(--surface);
+  color: var(--on-surface);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: var(--surface);
+    color: var(--on-surface);
+    font-family: var(--font-sans);
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: var(--color-bronze);
+    color: var(--color-alabaster);
+  }
+
+  :focus-visible {
+    outline: 1px solid var(--focus-ring);
+    outline-offset: 3px;
+  }
+
+  /* Thin architectural scrollbars. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-taupe) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--color-taupe);
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@layer utilities {
+  /* Mineral grain over every surface: 2.5% opacity, never interactive. */
+  .mineral-grain::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    pointer-events: none;
+    opacity: 0.025;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.09 0 0 0 0 0.08 0 0 0 0 0.07 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 220px 220px;
+  }
+
+  /* Specs are always mono with tabular figures. */
+  .spec {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+  }
+
+  .wordmark {
+    font-family: var(--font-wordmark);
+    font-weight: 400;
+    letter-spacing: var(--tracking-wordmark);
+    text-transform: uppercase;
+  }
+
+  .hairline-b {
+    border-bottom: 1px solid var(--color-hairline);
+  }
+  [data-tone="navy"] .hairline-b {
+    border-bottom-color: var(--color-hairline-dark);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
