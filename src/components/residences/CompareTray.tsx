@@ -3,7 +3,7 @@
 import { ArrowUpRight, Columns3, X } from "lucide-react";
 import Link from "next/link";
 import type { Route } from "next";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { StatusSwatch } from "@/components/explore/ui/plans";
 import { standardConfig } from "@/data/customizer";
 import { getLevel, getTypology, getUnit, inventoryNote, UNIT_STATUS_LABELS, type Unit } from "@/data/residences";
@@ -76,36 +76,45 @@ export function CompareTray() {
   const list = hydrated ? ids.map((id) => getUnit(id)).filter((u): u is Unit => !!u) : [];
   const dialogRef = useModalDialog(open && list.length > 0, () => setOpen(false));
   const close = () => setOpen(false);
+  const barShown = list.length > 0;
+
+  // While the bar floats, the footer gains bottom room (globals.css) so its last line,
+  // the image-credits disclosure, never sits under the bar. Cleared when the bar goes
+  // and when this route is hidden under <Activity>.
+  useEffect(() => {
+    if (!barShown) return;
+    const root = document.documentElement;
+    root.dataset.compareBar = "";
+    return () => {
+      delete root.dataset.compareBar;
+    };
+  }, [barShown]);
 
   return (
     <>
-      {list.length > 0 && (
-        <>
-          {/* Keeps the end of the page clear of the floating bar. */}
-          <div aria-hidden="true" className="h-24 bg-alabaster" />
-          <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
-            <section data-tone="navy" aria-label="Comparison" className="compare-bar pointer-events-auto flex max-w-full items-center gap-3 border border-hairline-dark bg-navy-deep/95 py-2.5 pr-2.5 pl-4 text-alabaster shadow-[0_24px_60px_-30px_rgba(7,18,36,0.8)] backdrop-blur-md">
-              <p className={cx(monoLabel, "shrink-0 text-[9.5px] text-stone-muted max-sm:hidden")}>
-                Compare {list.length}/{MAX_COMPARE}
-              </p>
-              <ul className="flex min-w-0 gap-1.5 overflow-x-auto">
-                {list.map((u) => (
-                  <li key={u.id}>
-                    <button type="button" onClick={() => toggleCompareUnit(u.id)} className="spec inline-flex h-8 items-center gap-1.5 border border-hairline-dark px-2.5 text-[11px] hover:border-alabaster/50" aria-label={`Remove residence ${u.code} from the comparison`}>
-                      {u.code} <X className="size-3" strokeWidth={1.25} aria-hidden="true" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <button type="button" onClick={() => setOpen(true)} className="spec inline-flex h-8 shrink-0 items-center gap-2 bg-alabaster px-3.5 text-[10px] uppercase tracking-[0.18em] text-ink transition-colors hover:bg-travertine" aria-haspopup="dialog">
-                <Columns3 className="size-3.5" strokeWidth={1.25} aria-hidden="true" /> Side by side
-              </button>
-              <button type="button" onClick={clearCompare} className="spec inline-flex h-8 shrink-0 items-center px-2 text-[10px] uppercase tracking-[0.18em] text-stone-muted hover:text-alabaster">
-                Clear
-              </button>
-            </section>
-          </div>
-        </>
+      {barShown && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
+          <section data-tone="navy" aria-label="Comparison" className="compare-bar pointer-events-auto flex max-w-full items-center gap-3 border border-hairline-dark bg-navy-deep/95 py-2.5 pr-2.5 pl-4 text-alabaster shadow-[0_24px_60px_-30px_rgba(7,18,36,0.8)] backdrop-blur-md">
+            <p className={cx(monoLabel, "shrink-0 text-[9.5px] text-stone-muted max-sm:hidden")}>
+              Compare {list.length}/{MAX_COMPARE}
+            </p>
+            <ul className="flex min-w-0 gap-1.5 overflow-x-auto">
+              {list.map((u) => (
+                <li key={u.id}>
+                  <button type="button" onClick={() => toggleCompareUnit(u.id)} className="spec inline-flex h-8 items-center gap-1.5 border border-hairline-dark px-2.5 text-[11px] hover:border-alabaster/50" aria-label={`Remove residence ${u.code} from the comparison`}>
+                    {u.code} <X className="size-3" strokeWidth={1.25} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button type="button" onClick={() => setOpen(true)} className="spec inline-flex h-8 shrink-0 items-center gap-2 bg-alabaster px-3.5 text-[10px] uppercase tracking-[0.18em] text-ink transition-colors hover:bg-travertine" aria-haspopup="dialog">
+              <Columns3 className="size-3.5" strokeWidth={1.25} aria-hidden="true" /> Side by side
+            </button>
+            <button type="button" onClick={clearCompare} className="spec inline-flex h-8 shrink-0 items-center px-2 text-[10px] uppercase tracking-[0.18em] text-stone-muted hover:text-alabaster">
+              Clear
+            </button>
+          </section>
+        </div>
       )}
 
       <dialog ref={dialogRef} className="sheet sheet-wide" aria-labelledby="compare-title" onClick={(e) => e.target === e.currentTarget && close()}>

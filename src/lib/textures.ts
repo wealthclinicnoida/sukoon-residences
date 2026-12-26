@@ -80,17 +80,6 @@ export function getTextureSet(kind: TextureKind, options: TextureSetOptions = {}
   return textureSetFromMaps(key, synthesize(kind, options));
 }
 
-/**
- * A clone that shares the GPU upload but carries its own repeat.
- * `tileSizeM` is the real-world size one texture tile covers; `surfaceM` is the surface size.
- */
-export function repeatedTexture(texture: THREE.Texture, surfaceM: [number, number], tileSizeM: [number, number]): THREE.Texture {
-  const clone = texture.clone();
-  clone.repeat.set(surfaceM[0] / tileSizeM[0], surfaceM[1] / tileSizeM[1]);
-  clone.needsUpdate = true;
-  return clone;
-}
-
 function disposeSet(set: TextureSet) {
   set.map.dispose();
   set.roughnessMap.dispose();
@@ -98,19 +87,8 @@ function disposeSet(set: TextureSet) {
   set.normalMap?.dispose();
 }
 
-export function disposeTextureSet(key: string): void {
-  const set = cache.get(key);
-  if (!set) return;
-  disposeSet(set);
-  cache.delete(key);
-}
-
 /** Free every cached texture set. Call when a scene's <Canvas> unmounts or the context is lost. */
 export function disposeAllTextureSets(): void {
   for (const set of cache.values()) disposeSet(set);
   cache.clear();
-}
-
-export function cachedTextureCount(): number {
-  return cache.size;
 }

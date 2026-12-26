@@ -29,27 +29,6 @@ export type TextureKind =
   | "wool"
   | "water";
 
-export const TEXTURE_KINDS: readonly TextureKind[] = [
-  "limewash",
-  "clay",
-  "sage-plaster",
-  "travertine",
-  "river-stone",
-  "terrazzo",
-  "basalt",
-  "concrete",
-  "oak",
-  "walnut",
-  "ash",
-  "fluted-timber",
-  "boucle",
-  "linen",
-  "leather",
-  "jute",
-  "wool",
-  "water",
-];
-
 /** Base colour of each material before variation. Override with `tint`. */
 export const DEFAULT_TINTS: Record<TextureKind, string> = {
   limewash: "#E7DFD0",

@@ -104,11 +104,6 @@ function enqueueMainThread(key: string, kind: TextureKind, options: TextureSetOp
   pumpMainThread();
 }
 
-/** Already-built set, if any (no work scheduled). */
-export function peekTextureSet(kind: TextureKind, options: TextureSetOptions = {}): TextureSet | null {
-  return ready.get(textureKey(kind, options)) ?? null;
-}
-
 /** Load a texture set, synthesising it off the main thread the first time. */
 export function loadTextureSet(kind: TextureKind, options: TextureSetOptions = {}): Promise<TextureSet> {
   const key = textureKey(kind, options);

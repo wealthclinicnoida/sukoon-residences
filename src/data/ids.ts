@@ -40,5 +40,4 @@ export const isTourSceneId = guard(TOUR_SCENE_IDS);
 export const isStudioRoomId = guard(STUDIO_ROOM_IDS);
 export const isTypologyId = guard(TYPOLOGY_IDS);
 export const isLevelId = guard(LEVEL_IDS);
-export const isZoneId = guard(ZONE_IDS);
 export const isCutawayLevelId = guard(CUTAWAY_LEVEL_IDS);

@@ -17,7 +17,7 @@ import { availabilityOf, building, inventoryNote, inventorySummary, typologies, 
 export const metadata: Metadata = {
   title: "Residences",
   description: "Forest Suites, Riverfront Sanctuaries and Ridge Residences on F1–F4, and the Sky Villa Penthouses on F5, at Sukoon, Narendra Nagar, Rishikesh: plans, areas and indicative availability.",
-  // Kept out of the index until Phase 6 QA signs off the inventory and copy.
+  // Noindex until the client's plans, price sheet and RERA number replace the demo inventory (ASSET_REPLACEMENT_GUIDE.md).
   robots: { index: false, follow: true },
 };
 

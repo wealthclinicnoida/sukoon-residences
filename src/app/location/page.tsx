@@ -18,7 +18,7 @@ import { exploreHref, inquireHref } from "@/lib/routes";
 export const metadata: Metadata = {
   title: "Location",
   description: "Sukoon Residences on the Narendra Nagar ridge above Rishikesh, in the Shivalik foothills of Tehri Garhwal: the valley, river and ridge outlook, and indicative drive times to the ghats, Tapovan, AIIMS and Jolly Grant.",
-  // Kept out of the index until Phase 6 QA signs off the distances and copy.
+  // Noindex until plot coordinates and real distances replace the estimates (ASSET_REPLACEMENT_GUIDE.md).
   robots: { index: false, follow: true },
 };
 

@@ -1207,7 +1207,11 @@ html:not([data-cursor="on"]) .custom-cursor {
   width: min(68rem, 100vw);
 }
 
-/* Floating comparison bar on /residences. */
+/* Floating comparison bar on /residences. While it shows (CompareTray sets the flag),
+   the footer keeps its last line, the image-credits disclosure, clear of the bar. */
+html[data-compare-bar] .site-footer {
+  padding-bottom: 5rem;
+}
 .compare-bar {
   animation: compare-in 0.7s var(--ease-architectural) both;
 }

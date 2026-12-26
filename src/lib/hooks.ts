@@ -54,15 +54,6 @@ export function useIsApplePlatform(): boolean {
   );
 }
 
-/** True after hydration. Use to gate client-only formatting. */
-export function useHydrated(): boolean {
-  return useSyncExternalStore(
-    noopSubscribe,
-    () => true,
-    () => false,
-  );
-}
-
 /**
  * Drives a native <dialog> as a modal from React state: showModal() gives focus
  * trapping, Escape and an inert page for free. While open it holds a modal scroll lock.

@@ -20,7 +20,7 @@ const linkClass = "transition-colors duration-500 ease-architectural hover:text-
 export function SiteFooter() {
   const { concierge } = project;
   return (
-    <footer data-tone="navy" className="relative border-t border-hairline-dark">
+    <footer data-tone="navy" className="site-footer relative border-t border-hairline-dark">
       <div className="mx-auto max-w-[1600px] px-5 pb-10 pt-20 md:px-10 md:pt-28">
         <div className="grid gap-16 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,2fr)]">
           <div className="flex flex-col items-start gap-8">

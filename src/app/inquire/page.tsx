@@ -11,7 +11,7 @@ import { project } from "@/data/project";
 export const metadata: Metadata = {
   title: "Private Viewing",
   description: "Arrange a private viewing of Sukoon Residences, Narendra Nagar: an on-site visit, a virtual 360° guided tour or the price sheet, with your Decor Studio design and residence attached.",
-  // Kept out of the index until Phase 6 QA (and while the form runs in demo mode).
+  // Noindex until launch, and always while the inquiry adapter runs in demo mode (ASSET_REPLACEMENT_GUIDE.md).
   robots: { index: false, follow: true },
 };
 

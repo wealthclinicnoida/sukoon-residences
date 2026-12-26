@@ -19,7 +19,7 @@ import { exploreHref, inquireHref } from "@/lib/routes";
 export const metadata: Metadata = {
   title: "Wellness",
   description: "The daylit B1 Wellness & Spa Club at Sukoon Residences, Narendra Nagar: a hydrotherapy terrace cantilevered toward the valley, yoga, breathwork, Ayurveda, forest dining and an orchard trail on the terraced grounds.",
-  // Kept out of the index until Phase 6 QA signs off the programme copy.
+  // Noindex until the client's amenity schedule replaces the indicative specs (ASSET_REPLACEMENT_GUIDE.md).
   robots: { index: false, follow: true },
 };
 

@@ -541,13 +541,6 @@ export function getTourScene(id: TourSceneId): TourScene {
   return scene;
 }
 
-export function sceneRoom(scene: TourScene): PlanRoom {
-  const plan = scene.level === "sky-villa-upper" ? skyVillaUpper : skyVillaLower;
-  const room = plan.rooms.find((r) => r.id === scene.planRoomId);
-  if (!room) throw new Error(`Scene ${scene.id} points at missing room ${scene.planRoomId}`);
-  return room;
-}
-
 /** Yaw/pitch of a portal or pin as seen from the scene's eye. */
 export function viewAnglesTo(scene: TourScene, point: PlanPoint3 | PlanPoint) {
   const target: PlanPoint3 = "h" in point ? point : { ...point, h: 1.2 };

@@ -42,17 +42,3 @@ export class WebGLBoundary extends Component<BoundaryProps, BoundaryState> {
 function WebGLAttempt({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
-
-/** Cheap capability probe. Creates and immediately releases a context, so call it once. */
-export function webglAvailable(): boolean {
-  if (typeof document === "undefined") return true;
-  try {
-    const canvas = document.createElement("canvas");
-    const gl = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
-    if (!gl) return false;
-    gl.getExtension("WEBGL_lose_context")?.loseContext();
-    return true;
-  } catch {
-    return false;
-  }
-}

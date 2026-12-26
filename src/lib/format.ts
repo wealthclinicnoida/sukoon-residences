@@ -8,7 +8,6 @@ const SQFT_PER_SQM = 1 / SQM_PER_SQFT;
 const LAKH = 1_00_000;
 const CRORE = 1_00_00_000;
 
-const inrFull = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 const groupEnIn = (n: number, digits = 0) =>
   new Intl.NumberFormat("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n);
 
@@ -16,11 +15,6 @@ export type AreaUnit = "sqft" | "sqm";
 
 export const sqftToSqm = (sqft: number) => sqft * SQM_PER_SQFT;
 export const sqmToSqft = (sqm: number) => sqm * SQFT_PER_SQM;
-
-/** ₹1,25,00,000 */
-export function formatInr(amount: number): string {
-  return `₹${inrFull.format(Math.round(amount))}`;
-}
 
 /** ₹2.45 Cr */
 export function formatCrore(amount: number, digits = 2): string {
@@ -74,10 +68,6 @@ export const normaliseDeg = (deg: number) => ((deg % 360) + 360) % 360;
 export function formatBearing(deg: number): string {
   const d = normaliseDeg(deg);
   return `${COMPASS[Math.round(d / 45) % 8]} ${String(Math.round(d)).padStart(3, "0")}°`;
-}
-
-export function compassPoint(deg: number): (typeof COMPASS)[number] {
-  return COMPASS[Math.round(normaliseDeg(deg) / 45) % 8];
 }
 
 /** 30 min, 1 h 15 min */

@@ -40,15 +40,45 @@ function connector(n: LocationNode) {
   return `M${S.x} ${S.y} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${n.map.x} ${n.map.y}`;
 }
 
-/** Callout box beside a node, flipped to stay inside the 1000 × 700 frame. */
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Map labels are 12-unit mono set at x + 10, baseline y + 4; 7.2 units a character is a safe upper bound. */
+const labelBox = (n: LocationNode): Box => ({ x: n.map.x + 10, y: n.map.y - 6, w: n.name.length * 7.2, h: 14 });
+const markerBox = (n: LocationNode): Box => ({ x: n.map.x - 5, y: n.map.y - 5, w: 10, h: 10 });
+const OBSTACLES = locationNodes.flatMap((n) => [labelBox(n), markerBox(n)]);
+const GAP = 3;
+const clear = (b: Box) =>
+  b.x >= 8 && b.y >= 6 && b.x + b.w <= 992 && b.y + b.h <= 694 &&
+  OBSTACLES.every((o) => b.x + b.w + GAP <= o.x || o.x + o.w + GAP <= b.x || b.y + b.h + GAP <= o.y || o.y + o.h + GAP <= b.y);
+
+/**
+ * Callout box beside a node. Tries below-right, then inline after the node's own label,
+ * then the other corners, and takes the first spot that keeps every label and marker on
+ * the map readable (the Rishikesh cluster is dense). Positions are static, so computed once.
+ */
 function callout(n: LocationNode) {
   const text = estimate(n);
   const w = Math.round(text.length * 6.9 + 18);
   const h = 24;
-  const x = n.map.x + 14 + w > 992 ? n.map.x - 14 - w : n.map.x + 14;
-  const y = n.map.y + 14 + h > 694 ? n.map.y - 14 - h : n.map.y + 12;
-  return { text, x, y, w, h };
+  const { x, y } = n.map;
+  const afterLabel = labelBox(n).x + labelBox(n).w + 8;
+  const candidates: Box[] = [
+    { x: x + 14, y: y + 12, w, h },
+    { x: afterLabel, y: y - h / 2, w, h },
+    { x: x + 14, y: y - 14 - h, w, h },
+    { x: x - 14 - w, y: y + 12, w, h },
+    { x: x - 14 - w, y: y - 14 - h, w, h },
+  ];
+  const spot = candidates.find(clear) ?? candidates[0];
+  return { text, ...spot };
 }
+
+const CALLOUTS = new Map(locationNodes.map((n) => [n.id, callout(n)]));
 
 interface CorridorMapPreviewProps {
   /** Server-rendered eyebrow, title and copy above the table. */
@@ -110,7 +140,7 @@ export function CorridorMapPreview({ intro, outro, variant = "preview" }: Corrid
     toggle(id);
   };
 
-  const box = active ? callout(active) : null;
+  const box = active ? (CALLOUTS.get(active.id) ?? null) : null;
   const chooseCategory = (c: Category | null) => {
     setCategory(c);
     setHover(null);

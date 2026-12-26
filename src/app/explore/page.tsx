@@ -7,7 +7,7 @@ import { ScrollLock } from "@/components/shell/ScrollLock";
 export const metadata: Metadata = {
   title: "360° Tour",
   description: "Orbit Sukoon Residences, isolate a floor, open live floor plates and walk the Sky Villa show residence room by room in 360°.",
-  // Kept out of the index until Phase 6 QA signs off the 3D experience.
+  // Noindex until launch: see the SEO / launch checklist in ASSET_REPLACEMENT_GUIDE.md.
   robots: { index: false, follow: true },
 };
 

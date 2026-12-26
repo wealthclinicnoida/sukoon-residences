@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Placeholder mark (pause brackets on deck navy) until the client's favicon arrives. See ASSET_REPLACEMENT_GUIDE.md. -->
+  <rect width="64" height="64" fill="#071224"/>
+  <path d="M26 16 Q14 32 26 48 M38 16 Q50 32 38 48" fill="none" stroke="#F4F1EA" stroke-width="3.4" stroke-linecap="butt"/>
+</svg>

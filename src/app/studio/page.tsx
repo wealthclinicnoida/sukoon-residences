@@ -7,7 +7,7 @@ import { StudioApp } from "@/components/studio/StudioApp";
 export const metadata: Metadata = {
   title: "Decor Studio",
   description: "Finish the show residence your way: floors, walls, ceilings, furniture and light, with an indicative upgrade estimate.",
-  // Kept out of the index until Phase 6 QA signs off the 3D experience.
+  // Noindex until launch: see the SEO / launch checklist in ASSET_REPLACEMENT_GUIDE.md.
   robots: { index: false, follow: true },
 };
 

@@ -565,8 +565,6 @@ export function availabilityOf(list: Unit[]): Availability {
   };
 }
 
-export const levelAvailability = (levelId: LevelId) => availabilityOf(unitsOnLevel(levelId));
-
 /** Levels that hold homes, top first (for the level list): F5 penthouses, then F4–F1. */
 export const residentialLevels = building.levels.filter((l) => unitsOnLevel(l.id).length > 0).reverse();
 
