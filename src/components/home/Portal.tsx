@@ -1,5 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { Magnetic } from "@/components/motion/Magnetic";
+import { RollingStat } from "@/components/motion/RollingStat";
 import { Reveal } from "@/components/shell/Reveal";
 import { cta, textLink } from "@/components/ui/cta";
 import { building, MEZZANINE_HEIGHT_M } from "@/data/residences";
@@ -8,7 +10,7 @@ import { exploreHref } from "@/lib/routes";
 import { groundAt } from "@/lib/site-terrain";
 import { Eyebrow } from "./Eyebrow";
 import type { MassingData, PortalHotspot } from "./PortalMassing";
-import { PortalTeaser } from "./PortalTeaser";
+import { PortalTeaser, type PortalLegendItem, type PortalStripItem } from "./PortalTeaser";
 
 function actionHref(action: HotspotAction) {
   switch (action.kind) {
@@ -27,10 +29,31 @@ const massing: MassingData = {
   width: building.plate.width,
   depth: building.plate.depth,
   levels: building.levels.map((l) => ({ id: l.id, use: l.use, elevation: l.elevationM, height: l.floorToFloorM })),
+  mezzanine: MEZZANINE_HEIGHT_M,
 };
 
-const hotspots: PortalHotspot[] = exteriorHotspots.map((h) => ({ id: h.id, index: h.index, label: h.label, position: h.position, href: actionHref(h.action) }));
-const legend = exteriorHotspots.map((h) => ({ ...h, href: actionHref(h.action) }));
+/** The level a hotspot stands on (from its height), and whether it is up on the F5 mezzanine. */
+function levelAt(y: number) {
+  const level = building.levels.find((l) => y >= l.elevationM && y < l.elevationM + l.floorToFloorM) ?? building.levels[building.levels.length - 1];
+  return { level: level.id, mezzanine: level.use === "sky-villa" && y >= level.elevationM + MEZZANINE_HEIGHT_M };
+}
+
+const hotspots: PortalHotspot[] = exteriorHotspots.map((h) => ({ id: h.id, index: h.index, label: h.label, position: h.position, href: actionHref(h.action), ...levelAt(h.position[1]) }));
+const legend: PortalLegendItem[] = exteriorHotspots.map((h) => ({ id: h.id, index: h.index, label: h.label, caption: h.caption, href: actionHref(h.action), level: levelAt(h.position[1]).level }));
+
+/** B2 · B1 · F1–F4 · F5: the stack by use, bottom to top. */
+const USE_DETAIL = {
+  basement: "Parking, EV bays and plant",
+  wellness: "Arrival, Wellness & Spa Club, hydrotherapy terrace",
+  residential: "Residences with deep valley decks",
+  "sky-villa": "Sky Villas with mezzanine lofts",
+} as const;
+const strip: PortalStripItem[] = (Object.keys(USE_DETAIL) as (keyof typeof USE_DETAIL)[]).flatMap((use) => {
+  const ids = building.levels.filter((l) => l.use === use).map((l) => l.id);
+  if (!ids.length) return [];
+  const label = ids.length > 1 ? `${ids[0]}–${ids[ids.length - 1]}` : ids[0];
+  return [{ key: ids.join("-"), label, levels: ids, detail: USE_DETAIL[use] }];
+});
 
 /** Deep links into the tour: a floor plate, the show-residence cutaway and a 360° room. */
 const pills = [
@@ -159,10 +182,14 @@ function ElevationPoster() {
   );
 }
 
-/** Band 3: the 360° portal teaser on navy. */
+/**
+ * Band 3 (#portal): the 360° portal on navy. The live massing model opens the 2B + 5F stack,
+ * glows a level from the strip or the hotspot legend, and orbits on drag; the SVG section
+ * stays as the poster and the no-WebGL fallback.
+ */
 export function Portal() {
   return (
-    <section data-tone="navy" aria-labelledby="portal-title" className="relative overflow-hidden">
+    <section id="portal" data-tone="navy" aria-labelledby="portal-title" className="relative overflow-hidden">
       <div className="mx-auto grid max-w-[1600px] gap-16 px-5 py-28 md:px-10 md:py-40 lg:grid-cols-12 lg:gap-10">
         <div className="lg:col-span-4">
           <Reveal>
@@ -185,7 +212,9 @@ export function Portal() {
               {facts.map((f) => (
                 <div key={f.label} className="flex flex-col-reverse border-l border-hairline-dark py-6 pl-4 first:border-l-0 first:pl-0">
                   <dt className="spec mt-2 text-[10px] uppercase tracking-[0.18em] text-stone-muted">{f.label}</dt>
-                  <dd className="font-display text-4xl font-light">{f.value}</dd>
+                  <dd className="font-display text-4xl font-light">
+                    <RollingStat value={f.value} duration={1200} />
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -202,14 +231,16 @@ export function Portal() {
             <ul className="mt-8 flex flex-wrap gap-2" aria-label="Jump straight in">
               {pills.map((p) => (
                 <li key={p.label}>
-                  <Link
-                    href={p.href}
-                    data-cursor="360"
-                    className="spec inline-flex items-center gap-2 border border-hairline-dark px-3 py-2 text-[10px] uppercase tracking-[0.18em] text-alabaster/85 transition-colors duration-500 hover:border-bronze hover:text-alabaster"
-                  >
-                    <span aria-hidden="true" className="size-1 bg-bronze" />
-                    {p.label}
-                  </Link>
+                  <Magnetic>
+                    <Link
+                      href={p.href}
+                      data-cursor="360"
+                      className="spec inline-flex items-center gap-2 border border-hairline-dark px-3 py-2 text-[10px] uppercase tracking-[0.18em] text-alabaster/85 transition-colors duration-500 hover:border-bronze hover:text-alabaster"
+                    >
+                      <span aria-hidden="true" className="size-1 bg-bronze" />
+                      {p.label}
+                    </Link>
+                  </Magnetic>
                 </li>
               ))}
             </ul>
@@ -217,20 +248,7 @@ export function Portal() {
         </div>
 
         <Reveal delay={120} className="lg:col-span-8">
-          <PortalTeaser massing={massing} hotspots={hotspots} poster={<ElevationPoster />} />
-          <ol className="mt-6 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3" aria-label="Tour hotspots">
-            {legend.map((h) => (
-              <li key={h.id} className="border-b border-hairline-dark">
-                <Link href={h.href} className="group flex items-baseline gap-4 py-3.5" data-cursor="360">
-                  <span className="spec text-[11px] text-bronze">{String(h.index).padStart(2, "0")}</span>
-                  <span className="min-w-0">
-                    <span className="block text-sm transition-colors group-hover:text-bronze">{h.label}</span>
-                    <span className="mt-0.5 block truncate text-xs text-stone-muted">{h.caption}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ol>
+          <PortalTeaser massing={massing} hotspots={hotspots} legend={legend} strip={strip} poster={<ElevationPoster />} />
         </Reveal>
       </div>
     </section>

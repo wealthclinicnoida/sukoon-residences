@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { Magnetic } from "@/components/motion/Magnetic";
 import { ArchitecturalPlate } from "@/components/plate/ArchitecturalPlate";
 import { cta } from "@/components/ui/cta";
 import { project } from "@/data/project";
@@ -44,46 +45,63 @@ const rise = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 /**
  * Band 1: full-bleed hero. The photograph comes from the asset registry (a representative
  * placeholder until the client's own render or drone still replaces the `hero` slot in
- * src/lib/assets.ts); a slow Ken Burns drift, pointer/scroll parallax, drifting mist and
- * the four-mood grade sit over it, with scrims keeping the headline legible in every mood.
+ * src/lib/assets.ts); a slow Ken Burns drift, pointer parallax, drifting mist and the
+ * four-mood grade (auto-cycling until the visitor takes over) sit over it, with scrims
+ * keeping the headline legible in every mood. Scrolling away lifts the headline off
+ * faster than the copy and lets the plate drift behind.
  */
 export function Hero() {
   return (
-    <HeroStage moods={moods} defaultMood={defaultExteriorMood} stars={stars} plate={<ArchitecturalPlate slot="hero" fill priority sizes="100vw" />}>
-      <div className="relative z-10 mx-auto flex h-full max-w-[1600px] flex-col justify-end px-5 pb-36 md:px-10 md:pb-24">
-        <p
-          className="intro-rise spec inline-flex items-center gap-3 self-start border border-alabaster/30 bg-navy-deep/35 px-3 py-2 text-[10px] uppercase tracking-[0.24em] text-alabaster/90 backdrop-blur-sm"
-          style={rise(0)}
-        >
-          <span aria-hidden="true" className="size-1.5 bg-bronze" />
-          {project.locationLine}
-        </p>
-        <h1 id="hero-title" className="mt-6 max-w-[14ch] font-display text-display font-light tracking-display text-alabaster">
-          {heroLines.map((line, i) => (
-            <span key={line} className="intro-rise block" style={rise(120 + i * 140)}>
-              {line}
-            </span>
-          ))}
-        </h1>
-        <p className="intro-rise mt-8 max-w-md text-[15px] leading-relaxed text-alabaster/85" style={rise(420)}>
-          Residences stepped into the {project.locality} ridge above {project.city}, every home opening onto valley, river and the Himalayan ridge. Walk the show villa in 360°, then finish it your way in the Decor Studio.
-        </p>
-        <div className="intro-rise mt-10 flex flex-wrap items-center gap-3" style={rise(540)}>
-          <Link href={exploreHref()} className={cta.light} data-cursor="360">
-            Enter 360° Tour
-          </Link>
-          <Link href={inquireHref({ intent: "on-site" })} className={cta.ghostLight} data-cursor="enter">
-            Request a Private Viewing
-          </Link>
-        </div>
-      </div>
-
-      <a href="#the-view" className="absolute bottom-10 left-1/2 z-10 hidden -translate-x-1/2 flex-col items-center gap-3 text-alabaster/75 transition-colors hover:text-alabaster lg:flex" aria-label="Scroll to the view">
-        <span className="spec text-[10px] uppercase tracking-[0.28em]">Scroll</span>
-        <span aria-hidden="true" className="relative h-12 w-px overflow-hidden bg-alabaster/20">
-          <span className="scroll-cue absolute inset-0 bg-alabaster" />
-        </span>
-      </a>
-    </HeroStage>
+    <HeroStage
+      moods={moods}
+      defaultMood={defaultExteriorMood}
+      stars={stars}
+      plate={<ArchitecturalPlate slot="hero" fill priority sizes="100vw" />}
+      heading={
+        <>
+          <p
+            className="intro-rise spec inline-flex items-center gap-3 border border-alabaster/30 bg-navy-deep/35 px-3 py-2 text-[10px] uppercase tracking-[0.24em] text-alabaster/90 backdrop-blur-sm"
+            style={rise(0)}
+          >
+            <span aria-hidden="true" className="size-1.5 bg-bronze" />
+            {project.locationLine}
+          </p>
+          <h1 id="hero-title" className="mt-6 max-w-[14ch] font-display text-display font-light tracking-display text-alabaster">
+            {heroLines.map((line, i) => (
+              <span key={line} className="intro-rise block" style={rise(120 + i * 140)}>
+                {line}
+              </span>
+            ))}
+          </h1>
+        </>
+      }
+      body={
+        <>
+          <p className="intro-rise mt-8 max-w-md text-[15px] leading-relaxed text-alabaster/85" style={rise(420)}>
+            Residences stepped into the {project.locality} ridge above {project.city}, every home opening onto valley, river and the Himalayan ridge. Walk the show villa in 360°, then finish it your way in the Decor Studio.
+          </p>
+          <div className="intro-rise mt-10 flex flex-wrap items-center gap-3" style={rise(540)}>
+            <Magnetic>
+              <Link href={exploreHref()} className={cta.light} data-cursor="360">
+                Enter 360° Tour
+              </Link>
+            </Magnetic>
+            <Magnetic>
+              <Link href={inquireHref({ intent: "on-site" })} className={cta.ghostLight} data-cursor="enter">
+                Request a Private Viewing
+              </Link>
+            </Magnetic>
+          </div>
+        </>
+      }
+      aside={
+        <a href="#the-view" className="absolute bottom-10 left-1/2 z-10 hidden -translate-x-1/2 flex-col items-center gap-3 text-alabaster/75 transition-colors hover:text-alabaster lg:flex" aria-label="Scroll to the view">
+          <span className="spec text-[10px] uppercase tracking-[0.28em]">Scroll</span>
+          <span aria-hidden="true" className="relative h-12 w-px overflow-hidden bg-alabaster/20">
+            <span className="scroll-cue absolute inset-0 bg-alabaster" />
+          </span>
+        </a>
+      }
+    />
   );
 }

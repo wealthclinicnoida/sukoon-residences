@@ -28,14 +28,16 @@ export interface RhythmMoment {
   time: string;
   title: string;
   detail: string;
+  /** Wellness pillars this part of the day uses (ids from wellnessPillars). */
+  pillars: string[];
 }
 
 export const dailyRhythm: RhythmMoment[] = [
-  { time: "06:00", title: "Breathwork", detail: "Pranayama on the yoga deck as the valley below fills with light." },
-  { time: "09:00", title: "Hydrotherapy", detail: "Warm pool, cold plunge, steam: a slow circuit before the day." },
-  { time: "13:00", title: "Farm Table", detail: "A long lunch in the forest pavilion, from the orchard and local farms." },
-  { time: "17:30", title: "Valley Dusk Pause", detail: "Watch the Ganga valley turn gold from the terrace, or ride down to the river for the evening aarti." },
-  { time: "21:00", title: "Silent Rest", detail: "Lights dim to candlelight. The building settles into stillness." },
+  { time: "06:00", title: "Breathwork", detail: "Pranayama on the yoga deck as the valley below fills with light.", pillars: ["yoga-deck", "breathwork-library"] },
+  { time: "09:00", title: "Hydrotherapy", detail: "Warm pool, cold plunge, steam: a slow circuit before the day.", pillars: ["hydrotherapy"] },
+  { time: "13:00", title: "Farm Table", detail: "A long lunch in the forest pavilion, from the orchard and local farms.", pillars: ["forest-dining", "orchard-trail"] },
+  { time: "17:30", title: "Valley Dusk Pause", detail: "Watch the Ganga valley turn gold from the terrace, or ride down to the river for the evening aarti.", pillars: ["hydrotherapy"] },
+  { time: "21:00", title: "Silent Rest", detail: "Lights dim to candlelight. The building settles into stillness.", pillars: ["breathwork-library", "ayurveda-atelier"] },
 ];
 
 export interface Principle {

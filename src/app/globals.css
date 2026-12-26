@@ -435,11 +435,14 @@ html[data-intro-skip] {
   gap: 2px;
   height: 12px;
 }
+/* Bars scale from the baseline (transform only, never height). */
 .sound-bars span {
   width: 1px;
-  height: 3px;
+  height: 12px;
   background: currentColor;
-  transition: height 0.4s var(--ease-architectural);
+  transform-origin: bottom;
+  transform: scaleY(0.25);
+  transition: transform 0.4s var(--ease-architectural);
 }
 .sound-bars[data-on] span {
   animation: sound-bar 1.1s ease-in-out infinite alternate;
@@ -458,10 +461,10 @@ html[data-intro-skip] {
 }
 @keyframes sound-bar {
   from {
-    height: 2px;
+    transform: scaleY(0.17);
   }
   to {
-    height: 12px;
+    transform: scaleY(1);
   }
 }
 
@@ -938,6 +941,237 @@ html:not([data-cursor="on"]) .custom-cursor {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Phase 4.6: homepage motion primitives (src/components/motion/)       */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Every entrance below keys off [data-motion="armed"]. useEntrance sets it before the first
+ * paint, and only on blocks that start below the fold; the observer flips it to "in". The
+ * server HTML, no-JS visitors and reduced-motion visitors always get the finished state.
+ * Only transform, opacity, clip-path and SVG stroke drawing are animated.
+ */
+
+/* SplitTextReveal: words (or lines) rise out of their own masks. */
+.split-line {
+  display: block;
+}
+.split-line[data-mask] {
+  overflow: hidden;
+  padding-block: 0.06em 0.16em;
+  margin-block: -0.06em -0.16em;
+}
+.split-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding: 0.05em 0.06em 0.16em;
+  margin: -0.05em -0.06em -0.16em;
+}
+.split-word {
+  display: inline-block;
+  transition: transform 1.15s var(--ease-architectural);
+  transition-delay: calc(var(--split-delay, 0ms) + var(--i, 0) * var(--split-stagger, 60ms));
+}
+.split[data-motion="armed"] .split-word {
+  transform: translate3d(0, 112%, 0);
+}
+
+/* DrawLine: a 1px hairline that draws itself. */
+.draw-line {
+  transition: transform 1.5s var(--ease-architectural);
+  transition-delay: var(--draw-delay, 0ms);
+}
+.draw-line[data-motion="armed"][data-axis="x"] {
+  transform: scaleX(0);
+}
+.draw-line[data-motion="armed"][data-axis="y"] {
+  transform: scaleY(0);
+}
+
+/* CurtainImage: a bottom-up clip-path wipe while the photograph settles. */
+.curtain {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 1.5s var(--ease-architectural);
+  transition-delay: var(--curtain-delay, 0ms);
+}
+.curtain-inner {
+  transition: transform 2.2s var(--ease-architectural);
+  transition-delay: var(--curtain-delay, 0ms);
+}
+.curtain[data-motion="armed"] {
+  clip-path: inset(100% 0 0 0);
+}
+.curtain[data-motion="armed"] .curtain-inner {
+  transform: scale(1.16);
+}
+
+/* RollingStat: the figure rises a touch as it counts. */
+.rolling-stat {
+  transition: transform 1.2s var(--ease-architectural), opacity 1.2s var(--ease-architectural);
+}
+[data-motion="armed"] > .rolling-stat {
+  transform: translate3d(0, 0.18em, 0);
+  opacity: 0.4;
+}
+
+/* Generic entrance used by InView groups (closing lockup, pause stage, corridor map). */
+.rise-in {
+  transition: transform 1.3s var(--ease-architectural), opacity 1.3s var(--ease-architectural);
+  transition-delay: var(--rise-delay, 0ms);
+}
+[data-motion="armed"] .rise-in {
+  opacity: 0;
+  transform: translate3d(0, 1.5rem, 0);
+}
+
+/* EditorialTicker: a slow hairline marquee. Pauses on hover and while off screen. */
+.ticker-track {
+  animation: ticker var(--ticker-duration, 90s) linear infinite;
+}
+.ticker:hover .ticker-track,
+.ticker[data-paused] .ticker-track {
+  animation-play-state: paused;
+}
+@keyframes ticker {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+/* Hero mood auto-cycle: a 6 s hairline under the active mood. */
+.mood-progress {
+  transform-origin: left;
+  animation: mood-progress 6s linear both;
+  animation-delay: var(--mood-delay, 0s);
+}
+@keyframes mood-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* The pause stage: hairline brackets open outward from the centre. */
+.pause-open {
+  transition: transform 1.9s var(--ease-architectural), opacity 1.4s var(--ease-architectural);
+  transition-delay: 120ms;
+}
+.pause-stage[data-motion="armed"] .pause-open-l {
+  opacity: 0;
+  transform: translate3d(var(--pause-travel, 18vw), 0, 0);
+}
+.pause-stage[data-motion="armed"] .pause-open-r {
+  opacity: 0;
+  transform: translate3d(calc(var(--pause-travel, 18vw) * -1), 0, 0);
+}
+
+/* Corridor map: river, ridges and view rays draw themselves (SVG pathLength="1"). */
+.map-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 2.6s var(--ease-architectural);
+  transition-delay: var(--draw-delay, 0ms);
+}
+.corridor-map[data-motion="armed"] .map-draw {
+  stroke-dashoffset: 1;
+}
+.map-fade {
+  transition: opacity 1.6s var(--ease-architectural);
+  transition-delay: var(--draw-delay, 0ms);
+}
+.corridor-map[data-motion="armed"] .map-fade {
+  opacity: 0;
+}
+
+/*
+ * Ledger preview: the newly chosen plate wipes up over the previous one (which holds
+ * still beneath it) and settles from 1.06. Only after the first hover, so nothing
+ * plays on load. Older plates wait underneath, fully drawn.
+ */
+.ledger-plate,
+.ledger-plate-inner {
+  position: absolute;
+  inset: 0;
+}
+.ledger-plate {
+  z-index: 1;
+  overflow: hidden;
+}
+.ledger-plate[data-state="prev"] {
+  z-index: 2;
+}
+.ledger-plate[data-state="active"] {
+  z-index: 3;
+}
+.ledger-stage[data-live] .ledger-plate[data-state="active"] {
+  animation: ledger-wipe 1.1s var(--ease-architectural) both;
+}
+.ledger-stage[data-live] .ledger-plate[data-state="active"] > .ledger-plate-inner {
+  animation: ledger-settle 1.7s var(--ease-architectural) both;
+}
+@keyframes ledger-wipe {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes ledger-settle {
+  from {
+    transform: scale(1.06);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+/* Studio theme preview card: crossfades in beside the before/after slider. */
+.theme-preview {
+  transition: opacity 0.6s var(--ease-architectural), transform 0.8s var(--ease-architectural);
+}
+
+/* Corridor map nodes: focusable squares with a square focus mark (no outline glow). */
+.map-node {
+  cursor: pointer;
+  outline: none;
+}
+.map-node .map-node-focus {
+  opacity: 0;
+}
+.map-node:focus-visible .map-node-focus {
+  opacity: 1;
+}
+.corridor-map[data-offscreen] .radar-pulse {
+  animation-play-state: paused;
+}
+
+/* Radar rings around Narendra Nagar (round marks are reserved for radar and beacons). */
+.radar-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: radar-pulse 4.8s var(--ease-architectural) infinite;
+}
+.radar-pulse:nth-of-type(2) {
+  animation-delay: 1.6s;
+}
+.radar-pulse:nth-of-type(3) {
+  animation-delay: 3.2s;
+}
+@keyframes radar-pulse {
+  from {
+    opacity: 0.6;
+    transform: scale(0.25);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .preloader {
     display: none;
@@ -949,8 +1183,16 @@ html:not([data-cursor="on"]) .custom-cursor {
   .beacon-dot::after,
   .explore-fade,
   .scroll-cue,
-  .sound-bars[data-on] span {
+  .sound-bars[data-on] span,
+  .ticker-track,
+  .mood-progress,
+  .radar-pulse,
+  .ledger-stage[data-live] .ledger-plate[data-state="active"],
+  .ledger-stage[data-live] .ledger-plate[data-state="active"] > .ledger-plate-inner {
     animation: none;
+  }
+  .radar-pulse {
+    opacity: 0.35;
   }
   [data-reveal-state="pending"] {
     opacity: 1;
