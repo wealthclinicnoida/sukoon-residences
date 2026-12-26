@@ -1199,3 +1199,38 @@ html:not([data-cursor="on"]) .custom-cursor {
     transform: none;
   }
 }
+
+/* ---------------- Phase 5: supporting routes ---------------- */
+
+/* Residence comparison: the saved-drawer sheet, wide enough for three columns. */
+.sheet.sheet-wide {
+  width: min(68rem, 100vw);
+}
+
+/* Floating comparison bar on /residences. */
+.compare-bar {
+  animation: compare-in 0.7s var(--ease-architectural) both;
+}
+@keyframes compare-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 1rem, 0);
+  }
+}
+
+/* /wellness Daily Rhythm: the sun moves to the chosen moment. */
+.rhythm-sun {
+  transition:
+    left 0.9s var(--ease-architectural),
+    top 0.9s var(--ease-architectural),
+    background-color 0.5s var(--ease-architectural);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compare-bar {
+    animation: none;
+  }
+  .rhythm-sun {
+    transition: none;
+  }
+}

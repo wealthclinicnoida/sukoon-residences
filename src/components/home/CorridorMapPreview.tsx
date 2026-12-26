@@ -4,23 +4,30 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useEntrance } from "@/components/motion/use-entrance";
 import { gangaPath, locationNodes, ridgeLines, siteNode, type LocationNode, type NodeCategory } from "@/data/location";
+import { chipLight } from "@/components/ui/chips";
 import { usePrefersReducedMotion } from "@/lib/hooks";
 import { easeArchitectural } from "@/lib/tokens";
 import { cx } from "@/lib/cx";
 import { formatDuration } from "@/lib/format";
 
-const nearest = [...locationNodes].sort((a, b) => a.driveMinutes - b.driveMinutes).slice(0, 7);
+const byDrive = [...locationNodes].sort((a, b) => a.driveMinutes - b.driveMinutes);
+const nearest = byDrive.slice(0, 7);
 const path = (pts: ReadonlyArray<{ x: number; y: number }>) => pts.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join(" ");
 const S = siteNode.map;
 const FAN = { left: { x: S.x - 150, y: S.y + 330 }, right: { x: S.x + 230, y: S.y + 300 } };
 
-const CATEGORY: Record<Exclude<NodeCategory, "site">, string> = {
+type Category = Exclude<NodeCategory, "site">;
+
+const CATEGORY: Record<Category, string> = {
   sacred: "Ghats",
   wellness: "Wellness",
   transit: "Transit",
   city: "City",
   care: "Care",
 };
+
+const CATEGORY_ORDER = Object.keys(CATEGORY) as Category[];
+const countIn = (c: Category) => locationNodes.filter((n) => n.category === c).length;
 
 const estimate = (n: LocationNode) => `≈ ${n.distanceKm} km · ≈ ${formatDuration(n.driveMinutes)}`;
 
@@ -48,24 +55,35 @@ interface CorridorMapPreviewProps {
   intro: ReactNode;
   /** Server-rendered note and link below it. */
   outro: ReactNode;
+  /**
+   * "preview" (home band): the seven nearest destinations.
+   * "full" (/location): every destination, with category chips that filter the ledger and the map.
+   */
+  variant?: "preview" | "full";
 }
 
 /**
- * Band 8's corridor explorer. The schematic map draws itself on entry (the Ganga, the
+ * The corridor explorer: band 8 on the home page ("preview") and the /location map
+ * ("full", every destination plus category chips that filter the ledger and dim the
+ * other map nodes). The schematic map draws itself on entry (the Ganga, the
  * dashed ridge lines and the view fan from the site), radar rings pulse around the site
  * (paused off screen), and the drive-time table and the map nodes are linked both ways:
  * hover, focus or choose a row or a node and a bronze connector draws from the site to
  * it with an inline "≈ km · ≈ duration" callout. Not to scale; every figure is an
  * indicative estimate pending plot coordinates.
  */
-export function CorridorMapPreview({ intro, outro }: CorridorMapPreviewProps) {
+export function CorridorMapPreview({ intro, outro, variant = "preview" }: CorridorMapPreviewProps) {
   const mapRef = useRef<HTMLDivElement>(null);
   useEntrance(mapRef);
   const reduced = usePrefersReducedMotion();
   const [hover, setHover] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
+  const [category, setCategory] = useState<Category | null>(null);
+  const full = variant === "full";
+  const shown = (n: LocationNode) => !category || n.category === category;
+  const rows = full ? byDrive.filter(shown) : nearest;
   const activeId = hover ?? pinned;
-  const active = locationNodes.find((n) => n.id === activeId) ?? null;
+  const active = locationNodes.find((n) => n.id === activeId && shown(n)) ?? null;
 
   // Radar rings are CSS animations: hold them while the map is off screen.
   useEffect(() => {
@@ -93,13 +111,32 @@ export function CorridorMapPreview({ intro, outro }: CorridorMapPreviewProps) {
   };
 
   const box = active ? callout(active) : null;
+  const chooseCategory = (c: Category | null) => {
+    setCategory(c);
+    setHover(null);
+    setPinned((p) => (p && c && locationNodes.find((n) => n.id === p)?.category !== c ? null : p));
+  };
 
   return (
     <div className="mx-auto grid max-w-[1600px] gap-16 px-5 py-28 md:px-10 md:py-40 lg:grid-cols-12 lg:gap-10">
       <div className="lg:col-span-5">
         {intro}
-        <table className="mt-10 w-full border-t border-ink/80 text-left" onPointerLeave={hoverOff}>
-          <caption className="sr-only">Indicative drive times from Sukoon Residences, pending plot coordinates. Choose a destination to trace it on the map.</caption>
+        {full && (
+          <div role="group" aria-label="Destination type" className="-mx-1 mt-10 flex gap-1.5 overflow-x-auto px-1 pb-1">
+            <button type="button" className={chipLight} aria-pressed={category === null} onClick={() => chooseCategory(null)}>
+              All <span className="opacity-60">{locationNodes.length}</span>
+            </button>
+            {CATEGORY_ORDER.map((c) => (
+              <button key={c} type="button" className={chipLight} aria-pressed={category === c} onClick={() => chooseCategory(c)}>
+                {CATEGORY[c]} <span className="opacity-60">{countIn(c)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <table className={cx("w-full border-t border-ink/80 text-left", full ? "mt-6" : "mt-10")} onPointerLeave={hoverOff}>
+          <caption className="sr-only">
+            Indicative drive times from Sukoon Residences, pending plot coordinates{category ? `, ${CATEGORY[category]} only` : ""}. Choose a destination to trace it on the map.
+          </caption>
           <thead className="sr-only">
             <tr>
               <th scope="col">Destination</th>
@@ -109,7 +146,7 @@ export function CorridorMapPreview({ intro, outro }: CorridorMapPreviewProps) {
             </tr>
           </thead>
           <tbody>
-            {nearest.map((n) => {
+            {rows.map((n) => {
               const on = activeId === n.id;
               return (
                 <tr key={n.id} onPointerEnter={hoverOn(n.id)} className={cx("relative border-b border-hairline transition-colors duration-500", on && "bg-travertine/70")}>
@@ -191,6 +228,17 @@ export function CorridorMapPreview({ intro, outro }: CorridorMapPreviewProps) {
 
             {locationNodes.map((n) => {
               const on = activeId === n.id;
+              if (!shown(n)) {
+                // Filtered out on /location: kept as a faint reference point, not interactive.
+                return (
+                  <g key={n.id} aria-hidden="true" className="transition-opacity duration-500" opacity={0.28}>
+                    <rect x={n.map.x - 3.5} y={n.map.y - 3.5} width={7} height={7} fill="#F4F1EA" stroke="#161513" strokeWidth={1} />
+                    <text x={n.map.x + 10} y={n.map.y + 4} fill="#3D3A33" fontSize={12} fontFamily="ui-monospace, monospace">
+                      {n.name}
+                    </text>
+                  </g>
+                );
+              }
               return (
                 <g
                   key={n.id}

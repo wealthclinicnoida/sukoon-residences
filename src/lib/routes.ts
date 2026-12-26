@@ -8,8 +8,8 @@
  * /explore?cutaway=sky-villa-upper  isometric show-residence cutaway (Rehan flow)
  * /explore?scene=living-pavilion    360° room (Mode B)
  * /studio?room=master-suite&d=…     Decor Studio, optionally restoring a shared design
- * /residences?unit=302              residence ledger with a unit selected
- * /inquire?design=…&unit=…          concierge form with attachments
+ * /residences?type=3bhk&unit=302    residence ledger: filters and a selected residence
+ * /inquire?intent=virtual&design=…&unit=…  concierge form with attachments (?d= is read too)
  *
  * URL parsing lives in route-params.ts so these builders stay free of data imports
  * and cheap to use in client components.
@@ -52,8 +52,9 @@ export function studioHref(opts: { room?: StudioRoomId; design?: string } = {}):
   return withQuery("/studio", { room: opts.room, d: opts.design });
 }
 
-export function residencesHref(opts: { unit?: string; filter?: string } = {}): Route {
-  return withQuery("/residences", { unit: opts.unit, type: opts.filter });
+/** /residences?type=3bhk&level=F3&status=available&unit=302 (every part optional). */
+export function residencesHref(opts: { unit?: string; filter?: string; level?: string; status?: string } = {}): Route {
+  return withQuery("/residences", { type: opts.filter, level: opts.level, status: opts.status, unit: opts.unit });
 }
 
 export type InquiryIntent = "virtual" | "on-site" | "price-sheet";
