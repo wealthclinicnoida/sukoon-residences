@@ -5,8 +5,8 @@
  * Re-rendering a 2048² shadow map of the whole site every frame, and the whole scene
  * again into each mirror, roughly doubled the draw calls of every 3D view even when
  * nothing was moving. Before each frame the stage calls `prepareFrame`: it takes cheap
- * signatures of what those passes depend on (texture and program counts included, so
- * late-arriving textures count as a change) and of the camera.
+ * signatures of what those passes depend on (late-arriving textures included) and of the
+ * camera.
  *
  * - Shadows re-render only while their signature changes (the sun easing to a new
  *   mood, floor isolation, an exploded stack, a room or variant swap) and for two
@@ -65,8 +65,10 @@ const sig = { shadow: 0, look: 0 };
 
 function sceneSignatures(renderer: THREE.WebGLRenderer, scene: THREE.Scene): typeof sig {
   const info = renderer.info;
-  let sh = bumps * 7919 + info.memory.textures * 131 + info.memory.geometries * 17 + (info.programs?.length ?? 0) * 1013;
-  let lk = qr(renderer.toneMappingExposure, 64) * 3 + (scene.environment?.id ?? 0) * 29 + qr(scene.environmentIntensity ?? 1, 64) * 5;
+  let sh = bumps * 7919;
+  // GPU resource counts grow as objects first come into view (geometry buffers, mirror
+  // targets, late texture sets): a reason to refresh the mirrors, never the shadows.
+  let lk = info.memory.textures * 131 + info.memory.geometries * 17 + (info.programs?.length ?? 0) * 1013 + qr(renderer.toneMappingExposure, 64) * 3 + (scene.environment?.id ?? 0) * 29 + qr(scene.environmentIntensity ?? 1, 64) * 5;
   const fog = scene.fog as (THREE.Fog & THREE.FogExp2) | null;
   if (fog) lk += qc(fog.color) + qr(fog.density ?? 0, 64) * 11 + q((fog.near ?? 0) + (fog.far ?? 0), 10);
   let n = 0;
@@ -97,6 +99,12 @@ function sceneSignatures(renderer: THREE.WebGLRenderer, scene: THREE.Scene): typ
     if (material) {
       sh += material.visible ? 0 : 777;
       lk += q(material.opacity, 256) * w;
+      // A caster's cut-out (leaf cards) arrives with its texture: re-render when it does.
+      if (o.castShadow) {
+        const depth = (o as THREE.Mesh).customDepthMaterial as (THREE.Material & { map?: THREE.Texture | null; alphaMap?: THREE.Texture | null }) | undefined;
+        const m = material as THREE.Material & { map?: THREE.Texture | null; alphaMap?: THREE.Texture | null };
+        sh += w * (material.version + (m.map?.version ?? 0) + (m.alphaMap?.version ?? 0) + (depth ? depth.version + (depth.map?.version ?? 0) + (depth.alphaMap?.version ?? 0) : 0));
+      }
     }
   });
   sig.shadow = sh + n * 100003;

@@ -23,6 +23,7 @@ import { exteriorMoods } from "@/data/tours";
 import type { ExploreState } from "@/lib/routes";
 import { AdaptiveQuality, initialDpr } from "@/components/three/AdaptiveQuality";
 import { releaseGpuCaches } from "@/components/three/gpu";
+import { SceneWarmer, warmScene } from "@/components/three/warmup";
 import { WebGLBoundary } from "@/components/three/WebGLBoundary";
 import { CutawayScene } from "./CutawayScene";
 import { useExploreStore } from "./explore-store";
@@ -30,17 +31,37 @@ import { ExteriorScene } from "./exterior/ExteriorScene";
 import { stageKey } from "./stage-key";
 import { TourScene } from "./TourScene";
 
-/** Lifts the veil a few frames after a scene (or a new room) has actually rendered. */
+/**
+ * Lifts the veil a few frames after a scene (or a new room) has actually rendered, once
+ * every material in it has compiled and every texture has uploaded (warmup.ts), so the
+ * first orbit or look-around never stalls on a shader.
+ */
 function SceneReady({ token }: { token: string }) {
   const frames = useRef(0);
   const seen = useRef("");
-  useFrame(() => {
+  const warming = useRef(false);
+  const [warmer] = useState(() => new SceneWarmer());
+  useEffect(() => () => warmer.dispose(), [warmer]);
+  useFrame(({ gl, scene, camera }) => {
     if (seen.current !== token) {
       seen.current = token;
       frames.current = 0;
+      warming.current = false;
     }
-    if (frames.current > 3) return;
+    if (warming.current) return;
+    if (frames.current > 3) {
+      warmer.tick(gl, scene, camera);
+      return;
+    }
     frames.current += 1;
+    if (frames.current === 1) {
+      warming.current = true;
+      void warmScene(gl, scene, camera).then(() => {
+        warmer.mark(scene);
+        if (seen.current === token) warming.current = false;
+      });
+      return;
+    }
     if (frames.current === 3) {
       const s = useExploreStore.getState();
       s.setReady(true);

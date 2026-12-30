@@ -24,6 +24,7 @@ import { useSanctuaryStore } from "@/store/useSanctuaryStore";
 import { AdaptiveQuality, initialDpr } from "@/components/three/AdaptiveQuality";
 import { prepareFrame, releaseFrameCache } from "@/components/three/frame-cache";
 import { releaseGpuCaches } from "@/components/three/gpu";
+import { SceneWarmer, warmScene } from "@/components/three/warmup";
 import { HimalayanRidges } from "@/components/three/HimalayanRidges";
 import { MoodRig } from "@/components/three/MoodRig";
 import { createPostPipeline, type PostPipeline } from "@/components/three/post-pipeline";
@@ -384,17 +385,34 @@ function StudioCamera({ room, reducedMotion }: { room: StudioRoomId; reducedMoti
 /* ------------------------------------------------------------------ */
 
 /** Lifts the veil a few frames after the room has actually rendered. */
+/** Lifts the veil once the room has drawn and its materials and textures are warm (warmup.ts). */
 function SceneReady({ token, enabled }: { token: string; enabled: boolean }) {
   const frames = useRef(0);
   const seen = useRef("");
-  useFrame(() => {
+  const warming = useRef(false);
+  const [warmer] = useState(() => new SceneWarmer());
+  useEffect(() => () => warmer.dispose(), [warmer]);
+  useFrame(({ gl, scene, camera }) => {
     if (!enabled) return;
     if (seen.current !== token) {
       seen.current = token;
       frames.current = 0;
+      warming.current = false;
     }
-    if (frames.current > 3) return;
+    if (warming.current) return;
+    if (frames.current > 3) {
+      warmer.tick(gl, scene, camera);
+      return;
+    }
     frames.current += 1;
+    if (frames.current === 1) {
+      warming.current = true;
+      void warmScene(gl, scene, camera).then(() => {
+        warmer.mark(scene);
+        if (seen.current === token) warming.current = false;
+      });
+      return;
+    }
     if (frames.current === 3) {
       const s = useStudioStore.getState();
       s.setReady(true);
