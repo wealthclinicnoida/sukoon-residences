@@ -7,6 +7,7 @@ import { create } from "zustand";
 import type { CameraShot } from "@/data/types";
 import type { LevelId, ZoneId } from "@/data/ids";
 import { defaultExteriorMood, type ExteriorMoodId } from "@/data/tours";
+import type { WeatherId } from "@/data/weather-options";
 
 export interface Heading {
   yaw: number;
@@ -18,6 +19,8 @@ export interface Heading {
 
 interface ExploreStore {
   mood: ExteriorMoodId;
+  /** Clear / Mist / Rain presentation, shared by the exterior and the tours. */
+  weather: WeatherId;
   zone: ZoneId;
   /** Level highlighted from the level rail (hover or focus). */
   hoverLevel: LevelId | null;
@@ -53,6 +56,7 @@ interface ExploreStore {
   renderFaults: number;
 
   setMood: (mood: ExteriorMoodId) => void;
+  setWeather: (weather: WeatherId) => void;
   setZone: (zone: ZoneId) => void;
   setHoverLevel: (level: LevelId | null) => void;
   setHotspot: (id: string | null) => void;
@@ -77,6 +81,7 @@ let nonce = 0;
 
 export const useExploreStore = create<ExploreStore>()((set) => ({
   mood: defaultExteriorMood,
+  weather: "clear",
   zone: "all",
   hoverLevel: null,
   hotspot: null,
@@ -95,6 +100,7 @@ export const useExploreStore = create<ExploreStore>()((set) => ({
   renderFaults: 0,
 
   setMood: (mood) => set({ mood }),
+  setWeather: (weather) => set({ weather }),
   setZone: (zone) => set({ zone }),
   setHoverLevel: (hoverLevel) => set({ hoverLevel }),
   setHotspot: (hotspot) => set({ hotspot }),

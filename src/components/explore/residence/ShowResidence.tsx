@@ -3,13 +3,17 @@
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
-import type { CutawayLevelId } from "@/data/ids";
+import type { CutawayLevelId, LevelId } from "@/data/ids";
 import type { MaterialPresetId } from "@/data/materials";
 import type { PlanRoom } from "@/data/residences";
 import { metricBox, metricPlane } from "@/components/three/geometry";
 import { customMaterial, presetMaterial } from "@/components/three/materials";
 import { liveMoodFor } from "@/components/three/mood";
 import { useMoodScope } from "@/components/three/mood-context";
+import { Sunbeams, type SunWindow } from "@/components/three/Sunbeams";
+import { ValleyContext } from "@/components/three/ValleyContext";
+import { Building } from "../exterior/Building";
+import { Landscape } from "../exterior/Landscape";
 import { CeilingFeature } from "./CeilingFeature";
 import { BEDSIDE_Z } from "./Fixtures";
 import { LowerFurnishings, UpperFurnishings } from "./Furnishings";
@@ -303,17 +307,28 @@ function InteriorLights({ level }: { level: CutawayLevelId }) {
 /* Building around the villa (seen from the deck)                      */
 /* ------------------------------------------------------------------ */
 
+/** The building's levels below the Sky Villas, shown under the deck in world coordinates. */
+const BELOW_VILLA: readonly LevelId[] = ["B2", "B1", "F1", "F2", "F3", "F4"];
+/** Tour frame → world frame: plan (0, 0) of the west villa sits at world (−17.2, 22.6, −13). */
+const WORLD_IN_TOUR: [number, number, number] = [17.2, -22.6, 13];
+
+/**
+ * What the villa looks out over: the real building below it (B2 to F4, with its decks,
+ * planters and pool), the ridge with its forest, rock and understorey, the curved
+ * Ganga, the 360-degree foothills and the valley lights after dusk. All of it is the
+ * same world the exterior shows, placed through one transform.
+ */
 function Surroundings() {
-  const ground = customMaterial("valley-ground", () => new THREE.MeshStandardMaterial({ color: "#495343", roughness: 1 }));
   return (
     <group>
-      {/* Party fin between the two villas and the building mass below */}
+      {/* Party fin between the two villas, and the east villa's mass */}
       <Bx x={[17.05, 17.35]} y={[-0.45, 6.95]} z={[0, 3]} m="facade-limestone" />
-      <Bx x={[0, RESIDENCE_WIDTH * 2 + 0.4]} y={[-25.7, -0.45]} z={[0.05, 26]} m="facade-limestone" />
       <Bx x={[17.4, 34.4]} y={[-0.45, 6.9]} z={[3, 14]} m="facade-limestone" />
-      <mesh rotation-x={-Math.PI / 2} position={[8.5, -25.8, 7]} receiveShadow material={ground}>
-        <circleGeometry args={[1400, 48]} />
-      </mesh>
+      <group position={WORLD_IN_TOUR}>
+        <Building focus={null} reducedMotion only={BELOW_VILLA} poolMirror={false} />
+        <Landscape still />
+        <ValleyContext />
+      </group>
     </group>
   );
 }
@@ -352,14 +367,40 @@ function Level({ level, cut, enclosed, handlers, overrides }: LevelProps) {
   );
 }
 
+/** One sunbeam per glazed pane (1.5 m mullion bays), pointing into the room behind the glass. */
+function sunWindows(levels: readonly CutawayLevelId[]): SunWindow[] {
+  const out: SunWindow[] = [];
+  for (const level of levels) {
+    for (const w of wallsFor(level)) {
+      if (w.kind !== "glazing") continue;
+      // sideA is north (h) or west (v); the room that is not the deck is inside.
+      const sign = w.sideB && w.sideB.kind !== "deck" ? 1 : -1;
+      const len = w.to - w.from;
+      const panes = Math.max(1, Math.round(len / MULLION_STEP));
+      const step = len / panes;
+      const h = w.top - w.bottom - 0.12;
+      for (let i = 0; i < panes; i++) {
+        const a = w.from + i * step + 0.05;
+        const width = step - 0.1;
+        if (w.orient === "h") out.push({ origin: [a, w.bottom + 0.06, w.c], u: [width, 0, 0], v: [0, h, 0], inward: [0, 0, sign] });
+        else out.push({ origin: [w.c, w.bottom + 0.06, a], u: [0, 0, width], v: [0, h, 0], inward: [sign, 0, 0] });
+      }
+    }
+  }
+  return out;
+}
+
 export function ShowResidence({ levels, cut = null, enclosed = true, overrides, onRoomOver, onRoomOut, onRoomClick }: ShowResidenceProps) {
   const handlers = useMemo(() => ({ onRoomOver, onRoomOut, onRoomClick }), [onRoomOver, onRoomOut, onRoomClick]);
+  const levelKey = levels.join("|");
+  const windows = useMemo(() => sunWindows(levelKey.split("|") as CutawayLevelId[]), [levelKey]);
   return (
     <group>
       {levels.map((level) => (
         <Level key={level} level={level} cut={cut} enclosed={enclosed} handlers={handlers} overrides={overrides} />
       ))}
       {enclosed && <Surroundings />}
+      {enclosed && <Sunbeams windows={windows} />}
     </group>
   );
 }

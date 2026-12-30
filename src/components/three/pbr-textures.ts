@@ -24,7 +24,7 @@ function prepare(texture: THREE.Texture, color: boolean): THREE.Texture {
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   texture.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  texture.anisotropy = 8;
+  texture.anisotropy = 4;
   texture.needsUpdate = true;
   loaded.add(texture);
   return texture;

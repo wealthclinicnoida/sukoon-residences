@@ -9,8 +9,11 @@ import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEv
 import { useMediaQuery, usePrefersReducedMotion } from "@/lib/hooks";
 import { easeArchitectural } from "@/lib/tokens";
 import { cx } from "@/lib/cx";
-import { MASSING_SKY } from "./massing-sky";
+import { WEATHER_OPTIONS, type WeatherId } from "@/data/weather-options";
+import { MASSING_SKY, MASSING_WEATHER } from "./massing-sky";
 import type { MassingControl, MassingData, PortalHotspot } from "./PortalMassing";
+
+const WEATHER_LABELS = WEATHER_OPTIONS.map((o) => o.label);
 
 // WebGL is client-only and heavy: load the chunk only when the frame nears the viewport.
 const PortalMassing = dynamic(() => import("./PortalMassing").then((m) => m.PortalMassing), { ssr: false, loading: () => null });
@@ -67,13 +70,14 @@ function levelsFor(key: string | null, strip: readonly PortalStripItem[], legend
  */
 export function PortalTeaser({ massing, hotspots, legend, strip, poster }: PortalTeaserProps) {
   const frameRef = useRef<HTMLDivElement>(null);
-  const controlRef = useRef<MassingControl>({ explode: 0, nudge: 0, focus: null, yaw: 0, steered: false, dusk: 0, wake: () => {} });
+  const controlRef = useRef<MassingControl>({ explode: 0, nudge: 0, focus: null, yaw: 0, steered: false, dusk: 0, weather: "clear", wake: () => {} });
   const drag = useRef<{ id: number; x: number; yaw: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
   const [near, setNear] = useState(false);
   const [ready, setReady] = useState(false);
   const [exploded, setExploded] = useState(false);
   const [dusk, setDusk] = useState(false);
+  const [weather, setWeather] = useState<WeatherId>("clear");
   const [chosen, setChosen] = useState(false);
   const [steered, setSteered] = useState(false);
   const [hover, setHover] = useState<string | null>(null);
@@ -117,6 +121,12 @@ export function PortalTeaser({ massing, hotspots, legend, strip, poster }: Porta
     c.dusk = dusk ? 1 : 0;
     c.wake();
   }, [dusk]);
+
+  useEffect(() => {
+    const c = controlRef.current;
+    c.weather = weather;
+    c.wake();
+  }, [weather]);
 
   // Desktop hint: the stack eases open a little as the frame crosses the viewport.
   const { scrollYProgress } = useScroll({ target: frameRef, offset: ["start end", "end start"] });
@@ -214,6 +224,16 @@ export function PortalTeaser({ massing, hotspots, legend, strip, poster }: Porta
         <div aria-hidden="true" className={cx("absolute inset-0 transition-opacity duration-1000", !ready && "opacity-0")}>
           <div className="absolute inset-0" style={{ backgroundImage: MASSING_SKY.day.backdrop }} />
           <div className={cx("absolute inset-0 transition-opacity duration-[1600ms] ease-architectural", !dusk && "opacity-0")} style={{ backgroundImage: MASSING_SKY.dusk.backdrop }} />
+          {/* Mist and rain skies, matched to the scene's fog as it eases (about three seconds). */}
+          {(["mist", "rain"] as const).map((w) =>
+            (["day", "dusk"] as const).map((t) => (
+              <div
+                key={`${w}-${t}`}
+                className={cx("absolute inset-0 transition-opacity duration-[2800ms] ease-architectural", (weather !== w || dusk !== (t === "dusk")) && "opacity-0")}
+                style={{ backgroundImage: MASSING_WEATHER[w][t].backdrop }}
+              />
+            )),
+          )}
         </div>
         <div aria-hidden={ready} className={cx("absolute inset-0 transition-opacity duration-1000 ease-architectural", ready && "pointer-events-none opacity-0")}>
           {poster}
@@ -233,6 +253,13 @@ export function PortalTeaser({ massing, hotspots, legend, strip, poster }: Porta
               <div className="flex flex-wrap gap-2">
                 <Toggle label="Model view" options={["Assembled", "Exploded"]} value={exploded ? 1 : 0} onChange={(i) => choose(i === 1)} layoutId="portal-explode-indicator" />
                 <Toggle label="Light" options={["Day", "Dusk"]} value={dusk ? 1 : 0} onChange={(i) => setDusk(i === 1)} layoutId="portal-light-indicator" />
+                <Toggle
+                  label="Weather"
+                  options={WEATHER_LABELS}
+                  value={WEATHER_OPTIONS.findIndex((o) => o.id === weather)}
+                  onChange={(i) => setWeather(WEATHER_OPTIONS[i].id)}
+                  layoutId="portal-weather-indicator"
+                />
               </div>
               <div role="group" aria-label="Orbit the model (arrow keys rotate)" onKeyDown={onToolbarKey} className="pointer-events-auto flex border border-alabaster/15 bg-navy-deep/70 backdrop-blur-md">
                 <button type="button" aria-label="Rotate left" onClick={() => orbit(controlRef.current.yaw - YAW_STEP)} className="grid size-9 place-items-center text-alabaster/70 transition-colors hover:text-alabaster">
@@ -311,7 +338,7 @@ export function PortalTeaser({ massing, hotspots, legend, strip, poster }: Porta
   );
 }
 
-function Toggle({ label, options, value, onChange, layoutId }: { label: string; options: readonly [string, string]; value: number; onChange: (i: number) => void; layoutId: string }) {
+function Toggle({ label, options, value, onChange, layoutId }: { label: string; options: readonly string[]; value: number; onChange: (i: number) => void; layoutId: string }) {
   return (
     <div role="group" aria-label={label} className="pointer-events-auto flex border border-alabaster/15 bg-navy-deep/70 backdrop-blur-md">
       {options.map((option, i) => {

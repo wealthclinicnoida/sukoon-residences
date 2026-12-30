@@ -3,15 +3,18 @@
 import { ArrowUpRight, House, X } from "lucide-react";
 import { exteriorHomeShot, exteriorHotspots, exteriorMoods, isolationZones, type HotspotAction } from "@/data/tours";
 import { getLevel } from "@/data/residences";
+import { WEATHER_OPTIONS } from "@/data/weather-options";
 import { cx } from "@/lib/cx";
 import { cta } from "@/components/ui/cta";
 import { useExploreStore } from "../explore-store";
 import { chip, eyebrow, iconButton, panel, type Go } from "../ui/styles";
 
-/** Lighting mood + floor isolation, bottom-left over the exterior. */
+/** Lighting mood, weather + floor isolation, bottom-left over the exterior. */
 export function ExteriorControls() {
   const mood = useExploreStore((s) => s.mood);
   const setMood = useExploreStore((s) => s.setMood);
+  const weather = useExploreStore((s) => s.weather);
+  const setWeather = useExploreStore((s) => s.setWeather);
   const zone = useExploreStore((s) => s.zone);
   const setZone = useExploreStore((s) => s.setZone);
   const flyTo = useExploreStore((s) => s.flyTo);
@@ -34,6 +37,18 @@ export function ExteriorControls() {
             {m.label}
           </button>
         ))}
+      </div>
+      <div className="mt-3 flex items-center gap-3">
+        <p className={eyebrow} id="weather-label">
+          Weather
+        </p>
+        <div role="group" aria-labelledby="weather-label" className="grid flex-1 grid-cols-3 gap-1">
+          {WEATHER_OPTIONS.map((w) => (
+            <button key={w.id} type="button" className={cx(chip, "px-1.5")} aria-pressed={weather === w.id} onClick={() => setWeather(w.id)}>
+              {w.label}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="mt-4 flex items-center justify-between gap-3">
         <p className={eyebrow} id="zone-label">

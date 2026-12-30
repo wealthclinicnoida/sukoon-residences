@@ -6,6 +6,8 @@ import * as THREE from "three";
 import type { LightingMood } from "@/data/tours";
 import { liveMoodFor, snapMood, stepMood } from "./mood";
 import { useMoodScope } from "./mood-context";
+import { postState } from "./post-state";
+import { liveWeather } from "./weather-state";
 
 interface MoodRigProps {
   mood: LightingMood;
@@ -21,6 +23,7 @@ interface MoodRigProps {
 }
 
 const tmp = new THREE.Vector3();
+const OVERCAST = new THREE.Color(0.56, 0.58, 0.6);
 
 /**
  * Sun, sky light, fog and exposure, eased toward the selected mood. Renders the two
@@ -59,10 +62,12 @@ export function MoodRig({ mood, fogScale = 0.35, shadowCentre = [0, 0, 0], shado
     } else {
       stepMood(mood, 1 - Math.exp(-delta * rate), liveMood);
     }
+    const rain = liveWeather.rain;
     const fog = scene.fog as THREE.FogExp2 | null;
     if (fog) {
-      fog.color.copy(liveMood.fogColor);
-      fog.density = liveMood.fogDensity * fogScale;
+      fog.color.copy(liveMood.fogColor).lerp(OVERCAST, rain * 0.35);
+      // With the post pipeline's height fog in charge, the flat scene fog only adds a thin veil.
+      fog.density = liveMood.fogDensity * fogScale * (postState.fog ? 0.06 : 1) * (1 + 0.8 * liveWeather.mist + 0.5 * rain);
     }
     gl.toneMappingExposure = liveMood.exposure;
 
@@ -73,13 +78,13 @@ export function MoodRig({ mood, fogScale = 0.35, shadowCentre = [0, 0, 0], shado
       sun.position.set(cx + tmp.x * 120, cy + tmp.y * 120, cz + tmp.z * 120);
       sun.color.copy(liveMood.sunColor);
       // Below the horizon the "sun" becomes a dim moonlight fill.
-      sun.intensity = liveMood.sunDir.y > 0 ? liveMood.sunIntensity : 0.18;
+      sun.intensity = (liveMood.sunDir.y > 0 ? liveMood.sunIntensity : 0.18) * (1 - 0.68 * rain) * (1 - 0.25 * liveWeather.mist);
     }
     const hemi = hemiRef.current;
     if (hemi) {
       hemi.color.copy(liveMood.ambientColor);
       hemi.groundColor.copy(liveMood.fogColor).multiplyScalar(0.35);
-      hemi.intensity = liveMood.ambientIntensity * 1.6;
+      hemi.intensity = liveMood.ambientIntensity * 1.6 * (1 - 0.12 * rain);
     }
   });
 

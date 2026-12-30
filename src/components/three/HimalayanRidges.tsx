@@ -133,15 +133,31 @@ const ridgeDark = new THREE.Color("#2E3B36");
  * from `liveMood` (aerial perspective: each ring fades further toward the horizon colour).
  * Behind them, across the northern arc, the real valley panorama (ValleyPanorama).
  */
-export function HimalayanRidges({ floor = -12, mistInner = 70, panorama = true }: { floor?: number; mistInner?: number; panorama?: boolean }) {
+interface RidgesProps {
+  floor?: number;
+  mistInner?: number;
+  panorama?: boolean;
+  /**
+   * The two nearer silhouette rings. Off where the 3D foothills (ValleyContext) stand in
+   * for them, so no flat band ever crosses the real terrain.
+   */
+  inner?: boolean;
+  /**
+   * The far silhouette rings (1.0 and 1.3 km). Off where the 3D far terrain runs out to the
+   * horizon (valley-context.ts): there they would stand as cut-outs through the spurs.
+   */
+  outer?: boolean;
+  /** The flat mist plane. Off where the post pipeline's atmosphere draws the mist decks. */
+  mist?: boolean;
+}
+
+export function HimalayanRidges({ floor = -12, mistInner = 70, panorama = true, inner = true, outer = true, mist = true }: RidgesProps) {
   const rings = useMemo(
     () => [
-      buildRing(11, 520, floor, 70, 0.15, panorama),
-      buildRing(23, 760, floor, 120, 0.38, panorama),
-      buildRing(37, 1020, floor, 190, 0.6, panorama),
-      buildRing(41, 1300, floor, 300, 0.78, panorama),
+      ...(inner ? [buildRing(11, 520, floor, 70, 0.15, panorama), buildRing(23, 760, floor, 120, 0.38, panorama)] : []),
+      ...(outer ? [buildRing(37, 1020, floor, 190, 0.6, panorama), buildRing(41, 1300, floor, 300, 0.78, panorama)] : []),
     ],
-    [floor, panorama],
+    [floor, panorama, inner, outer],
   );
   const mats = useRef<(THREE.ShaderMaterial | null)[]>([]);
   const mistRef = useRef<THREE.ShaderMaterial>(null);
@@ -189,7 +205,7 @@ export function HimalayanRidges({ floor = -12, mistInner = 70, panorama = true }
           />
         </mesh>
       ))}
-      <mesh rotation-x={-Math.PI / 2} position-y={floor + 4} renderOrder={1}>
+      <mesh rotation-x={-Math.PI / 2} position-y={floor + 4} renderOrder={1} visible={mist}>
         <planeGeometry args={[3600, 3600]} />
         <shaderMaterial
           ref={mistRef}

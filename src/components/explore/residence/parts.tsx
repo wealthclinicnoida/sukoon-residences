@@ -6,13 +6,14 @@
  * furniture definitions readable against the plan dimensions.
  */
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
-import { useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { MaterialPresetId } from "@/data/materials";
 import { cachedGeometry, cylinder, metricBox, metricPlane, metricRoundedBox } from "@/components/three/geometry";
 import { customMaterial, presetMaterial } from "@/components/three/materials";
 import { liveMoodFor } from "@/components/three/mood";
 import { useMoodScope } from "@/components/three/mood-context";
+import { createMirror, type ReflectiveSurface } from "@/components/three/reflective-water";
 import { Plant } from "@/components/three/Vegetation";
 
 export type Mat = MaterialPresetId | THREE.Material | THREE.Material[];
@@ -174,12 +175,33 @@ export function Foliage({ at, r, tone = "olive" }: { at: readonly [number, numbe
 export const sheer = () =>
   customMaterial("sheer-linen", () => new THREE.MeshStandardMaterial({ color: "#F1ECE2", roughness: 1, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false }));
 
-export const firelight = () => customMaterial("firelight", () => new THREE.MeshBasicMaterial({ color: "#FFB066", toneMapped: false }));
+/* Lamp bulbs and flames sit above 1.0 in scene-linear light, so the post pipeline's bloom catches them. */
+export const firelight = () => customMaterial("firelight", () => new THREE.MeshBasicMaterial({ color: new THREE.Color("#FFB066").multiplyScalar(2.2), toneMapped: false }));
 
-export const lampGlow = () => customMaterial("lamp-glow", () => new THREE.MeshBasicMaterial({ color: "#FFD9A3", toneMapped: false }));
+export const lampGlow = () => customMaterial("lamp-glow", () => new THREE.MeshBasicMaterial({ color: new THREE.Color("#FFD9A3").multiplyScalar(2.6), toneMapped: false }));
 
 export const terracotta = () => customMaterial("terracotta", () => new THREE.MeshStandardMaterial({ color: "#A8623F", roughness: 0.92 }));
 
 export const shadowGap = () => customMaterial("shadow-gap", () => new THREE.MeshStandardMaterial({ color: "#1A1714", roughness: 1 }));
 
 export const mirror = () => customMaterial("mirror", () => new THREE.MeshPhysicalMaterial({ color: "#9AA3A6", roughness: 0.04, metalness: 1, envMapIntensity: 1.4 }));
+
+/**
+ * A true mirror pane (planar reflection, reflective-water.ts) of w × h metres centred
+ * at `at`, facing `facing`. Falls back to the polished-metal mirror material if the
+ * reflector cannot be built. Only rendered while it is on screen and faced.
+ */
+export function ReflectiveMirror({ at, w, h, facing }: { at: [number, number, number]; w: number; h: number; facing: "+x" | "-x" | "+z" | "-z" }) {
+  const plane = metricPlane(w, h);
+  const surface = useMemo<ReflectiveSurface | null>(() => {
+    try {
+      return createMirror(plane, w, h);
+    } catch {
+      return null;
+    }
+  }, [plane, w, h]);
+  useEffect(() => () => surface?.dispose(), [surface]);
+  const yaw = facing === "+x" ? Math.PI / 2 : facing === "-x" ? -Math.PI / 2 : facing === "-z" ? Math.PI : 0;
+  if (!surface) return <mesh position={at} rotation-y={yaw} geometry={plane} material={mirror()} />;
+  return <primitive object={surface.mesh} position={at} rotation-y={yaw} />;
+}

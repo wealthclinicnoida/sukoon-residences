@@ -5,6 +5,9 @@ import { useRef } from "react";
 import * as THREE from "three";
 import { liveMoodFor } from "./mood";
 import { useMoodScope } from "./mood-context";
+import { liveWeather } from "./weather-state";
+
+const OVERCAST = new THREE.Color(0.5, 0.53, 0.57);
 
 const vertex = /* glsl */ `
 varying vec3 vDir;
@@ -63,13 +66,15 @@ export function SkyDome({ radius = 1500 }: { radius?: number }) {
     const liveMood = liveMoodFor(scope);
     const u = matRef.current?.uniforms;
     if (!u) return;
-    (u.uZenith.value as THREE.Color).copy(liveMood.zenith);
-    (u.uHorizon.value as THREE.Color).copy(liveMood.horizon);
+    const rain = liveWeather.rain;
+    const grey = OVERCAST.r * (0.25 + 0.75 * THREE.MathUtils.smoothstep(liveMood.sunDir.y, -0.1, 0.3));
+    (u.uZenith.value as THREE.Color).copy(liveMood.zenith).lerp(OVERCAST, rain * 0.7).multiplyScalar(1 - 0.35 * rain * (1 - grey));
+    (u.uHorizon.value as THREE.Color).copy(liveMood.horizon).lerp(OVERCAST, rain * 0.6);
     (u.uGround.value as THREE.Color).copy(liveMood.fogColor).multiplyScalar(0.8);
     (u.uSunColor.value as THREE.Color).copy(liveMood.sunColor);
     (u.uSunDir.value as THREE.Vector3).copy(liveMood.sunDir);
-    u.uSun.value = THREE.MathUtils.smoothstep(liveMood.sunDir.y, -0.08, 0.02);
-    u.uHaze.value = THREE.MathUtils.smoothstep(liveMood.fogDensity, 0.008, 0.016);
+    u.uSun.value = THREE.MathUtils.smoothstep(liveMood.sunDir.y, -0.08, 0.02) * (1 - 0.85 * rain);
+    u.uHaze.value = Math.max(THREE.MathUtils.smoothstep(liveMood.fogDensity, 0.008, 0.016), liveWeather.mist * 0.8, rain);
     u.uStars.value = liveMood.stars;
   });
 

@@ -14,6 +14,10 @@ import { MoodRig } from "@/components/three/MoodRig";
 import { ProceduralEnvironment } from "@/components/three/ProceduralEnvironment";
 import { SkyDome } from "@/components/three/SkyDome";
 import { SceneHtml } from "@/components/three/SceneHtml";
+import { PostEffects } from "@/components/three/PostEffects";
+import { RainEffect } from "@/components/three/RainEffect";
+import { WeatherRig } from "@/components/three/WeatherRig";
+import { VALLEY_FLOOR } from "@/lib/site-terrain";
 import { useExploreStore } from "./explore-store";
 import { floorY } from "./residence/layout";
 import { ShowResidence } from "./residence/ShowResidence";
@@ -406,6 +410,13 @@ interface TourSceneProps {
 
 const BOTH_LEVELS = ["sky-villa-lower", "sky-villa-upper"] as const;
 
+/** The valley floor in the tour frame (villa floor at 0, world y 22.6). */
+const TOUR_VALLEY = VALLEY_FLOOR - 22.6;
+/** Rain never falls inside the villa (under its roof) or the building around it. */
+const TOUR_RAIN_EXCLUDE = { min: [-2.2, -30, -3.4] as [number, number, number], max: [36.6, 8.2, 27] as [number, number, number] };
+const TOUR_RAIN_BOX: [number, number, number] = [60, 36, 60];
+const TOUR_ATMOSPHERE = { base: TOUR_VALLEY, densityScale: 0.85, falloff: 0.055, decks: [10, 34] as [number, number], skyFog: 0.3, droplets: true, glassNear: 14 };
+
 export function TourScene({ sceneId, mood, reducedMotion, go }: TourSceneProps) {
   const scene = getTourScene(sceneId);
   const departRef = useRef<((portal: ScenePortal) => void) | null>(null);
@@ -413,12 +424,16 @@ export function TourScene({ sceneId, mood, reducedMotion, go }: TourSceneProps) 
     departRef.current = fn;
   }, []);
   const residence = <ShowResidence levels={[...BOTH_LEVELS]} enclosed />;
+  const weather = useExploreStore((s) => s.weather);
   return (
     <>
+      <WeatherRig weather={weather} still={reducedMotion} />
       <MoodRig mood={mood} fogScale={0.35} shadowCentre={[8.5, 3.4, 7]} shadowExtent={16} />
       <SkyDome />
-      <HimalayanRidges floor={-38} mistInner={40} />
+      <HimalayanRidges floor={TOUR_VALLEY} mistInner={40} inner={false} outer={false} mist={false} />
       <ProceduralEnvironment mood={mood} interior />
+      <RainEffect exclude={TOUR_RAIN_EXCLUDE} box={TOUR_RAIN_BOX} />
+      <PostEffects moodId={mood.id} atmosphere={TOUR_ATMOSPHERE} />
       {scene.equirectangularUrl ? (
         <Suspense fallback={residence}>
           <Panorama scene={scene} url={scene.equirectangularUrl} />

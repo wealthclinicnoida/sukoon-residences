@@ -13,6 +13,16 @@ interface Loaded {
   texture: THREE.Texture;
 }
 
+/**
+ * The photographed sky that suits the light: the partly cloudy noon sky under the high
+ * sun, the clear low-sun sky at dawn and golden hour, the overcast sky after dusk.
+ */
+function hdriForMood(mood: LightingMood): HdriId {
+  if (mood.id === "high-sun") return "day";
+  if (mood.id === "dawn-mist" || mood.id === "golden-hour") return "low";
+  return "sky";
+}
+
 /** How bright the photographed sky reads in each mood (it is graded, never shown directly). */
 function skyGain(mood: LightingMood): number {
   if (mood.sun.elevation <= 0) return 0.1;
@@ -25,17 +35,28 @@ function skyGain(mood: LightingMood): number {
  * interior bounce, rendered once into the scene's environment cube. Glass, travertine,
  * brass and water reflect a real photographed sky; until the HDR arrives (or if it
  * cannot load) the light-formers alone light the scene, exactly as before.
- * Re-renders when the mood changes.
+ * Re-renders when the mood changes, once the choice has held for a moment: tapping
+ * through the moods eases the lights at once but rebuilds the environment cube (a
+ * cube-camera pass and a PMREM filter) only for the mood that is kept.
  */
-export function ProceduralEnvironment({ mood, interior = false, hdri = "sky" }: { mood: LightingMood; interior?: boolean; hdri?: HdriId | null }) {
+const SETTLE_MS = 280;
+
+export function ProceduralEnvironment({ mood: wanted, interior = false, hdri = "auto" }: { mood: LightingMood; interior?: boolean; hdri?: HdriId | "auto" | null }) {
+  const [mood, setMood] = useState(wanted);
+  useEffect(() => {
+    if (mood.id === wanted.id) return;
+    const timer = window.setTimeout(() => setMood(wanted), SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [wanted, mood.id]);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const id = hdri === "auto" ? hdriForMood(mood) : hdri;
 
   useEffect(() => {
-    if (!hdri) return;
+    if (!id) return;
     let live = true;
-    loadHdri(hdri)
+    loadHdri(id)
       .then((texture) => {
-        if (live) setLoaded({ id: hdri, texture });
+        if (live) setLoaded({ id, texture });
       })
       .catch(() => {
         // The light-formers below still light the scene.
@@ -43,9 +64,10 @@ export function ProceduralEnvironment({ mood, interior = false, hdri = "sky" }: 
     return () => {
       live = false;
     };
-  }, [hdri]);
+  }, [id]);
 
-  const photo = loaded && loaded.id === hdri ? loaded.texture : null;
+  // Keep the previous sky until the next one arrives, so a mood change never flashes unlit.
+  const photo = loaded ? loaded.texture : null;
   const sun = sunDirection(mood.sun.azimuth, Math.max(mood.sun.elevation, 4)).multiplyScalar(40);
   const daylight = mood.sun.elevation > 0;
   const gain = skyGain(mood);
@@ -54,7 +76,7 @@ export function ProceduralEnvironment({ mood, interior = false, hdri = "sky" }: 
   const panel = photo ? 0.45 : 1;
 
   return (
-    <EnvironmentPortal key={`${mood.id}-${interior ? "in" : "out"}-${photo ? hdri : "none"}`} frames={1} resolution={256}>
+    <EnvironmentPortal key={`${mood.id}-${interior ? "in" : "out"}-${photo ? loaded?.id : "none"}`} frames={1} resolution={256}>
       {photo && (
         <mesh scale={[-1, 1, 1]}>
           <sphereGeometry args={[60, 48, 24]} />

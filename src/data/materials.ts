@@ -41,6 +41,9 @@ export type MaterialPresetId =
   | "facade-cedar"
   | "concrete-board"
   | "pool-water"
+  | "paving-slate"
+  | "deck-teak"
+  | "mulch-gravel"
   // Untextured
   | "metal-brushed-brass"
   | "metal-matte-bronze"
@@ -86,18 +89,18 @@ const presets: MaterialPreset[] = [
   { id: "floor-river-stone", label: "River Stone Matte (Kota)", texture: "river-stone", color: "#6E766F", tileSizeM: [0.6, 0.6], roughness: 0.68, metalness: 0, bumpScale: 0.4 },
   { id: "floor-terrazzo", label: "Terrazzo Alabaster", texture: "terrazzo", color: "#ECE6DA", tileSizeM: [1.0, 1.0], roughness: 0.45, metalness: 0, bumpScale: 0.2, clearcoat: 0.2 },
 
-  { id: "wall-limewash", label: "Limewash, Warm Chalk", texture: "limewash", color: "#E7DFD0", tileSizeM: [2.5, 2.5], roughness: 0.9, metalness: 0, bumpScale: 0.6 },
-  { id: "wall-clay", label: "Textured Clay", texture: "clay", color: "#C2A68E", tileSizeM: [1.8, 1.8], roughness: 0.93, metalness: 0, bumpScale: 1.2 },
+  { id: "wall-limewash", label: "Limewash, Warm Chalk", texture: "limewash", color: "#E7DFD0", tileSizeM: [2.5, 2.5], roughness: 0.9, metalness: 0, bumpScale: 0.6, pbr: { set: "plaster", tint: [2.75, 2.8, 3.0], normalScale: 0.45 } },
+  { id: "wall-clay", label: "Textured Clay", texture: "clay", color: "#C2A68E", tileSizeM: [1.8, 1.8], roughness: 0.93, metalness: 0, bumpScale: 1.2, pbr: { set: "clay", tint: [3.0, 3.5, 5.4], normalScale: 0.9 } },
   { id: "wall-fluted-timber", label: "Fluted Timber Slats, Smoked Walnut", texture: "fluted-timber", color: "#4F3B2D", tileSizeM: [0.7, 0.7], roughness: 0.56, metalness: 0, bumpScale: 2.4 },
-  { id: "wall-sage-plaster", label: "Muted Sage Plaster", texture: "sage-plaster", color: "#A9B09C", tileSizeM: [2.5, 2.5], roughness: 0.86, metalness: 0, bumpScale: 0.5 },
+  { id: "wall-sage-plaster", label: "Muted Sage Plaster", texture: "sage-plaster", color: "#A9B09C", tileSizeM: [2.5, 2.5], roughness: 0.86, metalness: 0, bumpScale: 0.5, pbr: { set: "plaster", tint: [1.42, 1.72, 1.64], normalScale: 0.45 } },
 
-  { id: "ceiling-plaster", label: "Smooth Plaster", texture: "limewash", color: "#EFEAE0", tileSizeM: [4, 4], roughness: 0.92, metalness: 0, bumpScale: 0.15 },
+  { id: "ceiling-plaster", label: "Smooth Plaster", texture: "limewash", color: "#EFEAE0", tileSizeM: [4, 4], roughness: 0.92, metalness: 0, bumpScale: 0.15, pbr: { set: "plaster", tint: [3.0, 3.15, 3.45], normalScale: 0.2 } },
   { id: "ceiling-cedar", label: "Exposed Cedar", texture: "walnut", color: "#8A5E3F", tileSizeM: [2.4, 1.2], roughness: 0.6, metalness: 0, bumpScale: 0.4, pbr: { set: "walnut", tint: [0.51, 0.344, 0.238] } },
 
-  { id: "fabric-linen", label: "Oat Linen", texture: "linen", color: "#CFC3AD", tileSizeM: [0.25, 0.25], roughness: 0.92, metalness: 0, bumpScale: 0.4, sheen: 0.4 },
+  { id: "fabric-linen", label: "Oat Linen", texture: "linen", color: "#CFC3AD", tileSizeM: [0.25, 0.25], roughness: 0.92, metalness: 0, bumpScale: 0.4, sheen: 0.4, pbr: { set: "linen", tint: [1.58, 1.4, 1.08], normalScale: 0.6 } },
   { id: "fabric-boucle", label: "Cream Bouclé", texture: "boucle", color: "#EEE7DA", tileSizeM: [0.35, 0.35], roughness: 0.96, metalness: 0, bumpScale: 1, sheen: 0.6 },
-  { id: "fabric-saddle-leather", label: "Saddle Leather", texture: "leather", color: "#8A5A3B", tileSizeM: [0.5, 0.5], roughness: 0.5, metalness: 0, bumpScale: 0.3, clearcoat: 0.15 },
-  { id: "fabric-charcoal-linen", label: "Charcoal Linen", texture: "linen", color: "#46443F", tileSizeM: [0.25, 0.25], roughness: 0.94, metalness: 0, bumpScale: 0.4, sheen: 0.3 },
+  { id: "fabric-saddle-leather", label: "Saddle Leather", texture: "leather", color: "#8A5A3B", tileSizeM: [0.5, 0.5], roughness: 0.5, metalness: 0, bumpScale: 0.3, clearcoat: 0.15, pbr: { set: "leather", tint: [1.15, 1.3, 3.6], roughness: 0.75, normalScale: 0.7 } },
+  { id: "fabric-charcoal-linen", label: "Charcoal Linen", texture: "linen", color: "#46443F", tileSizeM: [0.25, 0.25], roughness: 0.94, metalness: 0, bumpScale: 0.4, sheen: 0.3, pbr: { set: "linen", tint: [0.16, 0.15, 0.13], normalScale: 0.6 } },
 
   { id: "stone-travertine-block", label: "Monolithic Travertine", texture: "travertine", color: "#D3C2A5", tileSizeM: [0.9, 0.9], roughness: 0.5, metalness: 0, bumpScale: 0.5 },
   { id: "wood-walnut", label: "Sculpted Walnut", texture: "walnut", color: "#5B4131", tileSizeM: [1.2, 0.6], roughness: 0.48, metalness: 0, bumpScale: 0.3, clearcoat: 0.12, pbr: { set: "walnut", tint: [0.21, 0.162, 0.147], roughness: 0.9 } },
@@ -111,6 +114,9 @@ const presets: MaterialPreset[] = [
   { id: "facade-cedar", label: "Dark Cedar Louvres", texture: "fluted-timber", color: "#3B2C22", tileSizeM: [1.2, 1.2], roughness: 0.62, metalness: 0, bumpScale: 1.5, pbr: { set: "walnut", tint: [0.1, 0.085, 0.082], roughness: 0.95 } },
   { id: "concrete-board", label: "Board-Formed Concrete", texture: "concrete", color: "#B4AFA5", tileSizeM: [3, 3], roughness: 0.86, metalness: 0, bumpScale: 0.6, pbr: { set: "concrete", tint: [2.1, 2.25, 2.6] } },
   { id: "pool-water", label: "Infinity Pool Water", texture: "water", color: "#2F5F66", tileSizeM: [4, 4], roughness: 0.03, metalness: 0, clearcoat: 1 },
+  { id: "paving-slate", label: "Split Slate Setts, Motor Court", texture: "river-stone", color: "#5F625B", tileSizeM: [2.5, 2.5], roughness: 0.8, metalness: 0, bumpScale: 0.6, pbr: { set: "paving", tint: [1.5, 1.66, 1.62] } },
+  { id: "deck-teak", label: "Oiled Teak Decking", texture: "oak", color: "#8C6446", tileSizeM: [1.2, 1.2], roughness: 0.62, metalness: 0, bumpScale: 0.4, pbr: { set: "teak", tint: [0.66, 0.6, 0.62], roughness: 0.9, normalScale: 0.8 } },
+  { id: "mulch-gravel", label: "Leaf-Scattered Gravel Mulch", texture: "river-stone", color: "#5A4A3C", tileSizeM: [2, 2], roughness: 0.95, metalness: 0, bumpScale: 0.6, pbr: { set: "gravel", tint: [1.3, 1.33, 1.29], normalScale: 0.8 } },
 
   { id: "metal-brushed-brass", label: "Brushed Antique Brass", color: "#B08D57", roughness: 0.34, metalness: 1 },
   { id: "metal-matte-bronze", label: "Matte Bronze", color: "#6F5A43", roughness: 0.55, metalness: 1 },

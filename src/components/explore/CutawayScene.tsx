@@ -13,6 +13,8 @@ import { formatDimensions } from "@/lib/format";
 import { metricPlane } from "@/components/three/geometry";
 import { customMaterial } from "@/components/three/materials";
 import { MoodRig } from "@/components/three/MoodRig";
+import { PostEffects } from "@/components/three/PostEffects";
+import { WeatherRig } from "@/components/three/WeatherRig";
 import { ProceduralEnvironment } from "@/components/three/ProceduralEnvironment";
 import { SceneHtml } from "@/components/three/SceneHtml";
 import { StudioBackdrop } from "@/components/three/StudioBackdrop";
@@ -218,6 +220,9 @@ export function CutawayScene({ level, mood, reducedMotion, onEnterScene }: Cutaw
       <HoverTint level={level} />
       <RoomLabels level={level} onEnter={enter} />
       <CutawayCamera level={level} dive={dive} reducedMotion={reducedMotion} />
+      {/* The maquette stays dry and fog-free: only a faint bloom on the lamps and the mood grade. */}
+      <WeatherRig weather="clear" still={reducedMotion} />
+      <PostEffects moodId={mood.id} atmosphere={false} bloomScale={0.5} />
     </>
   );
 }

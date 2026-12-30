@@ -16,12 +16,12 @@
  * - A lost context (driver reset, too many contexts in other tabs) or a renderer
  *   error unmounts the canvas and hands over to the architectural fallback.
  */
-import { PerformanceMonitor } from "@react-three/drei";
 import { Canvas, useFrame, type RootState } from "@react-three/fiber";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getUnit } from "@/data/residences";
 import { exteriorMoods } from "@/data/tours";
 import type { ExploreState } from "@/lib/routes";
+import { AdaptiveQuality, initialDpr } from "@/components/three/AdaptiveQuality";
 import { releaseGpuCaches } from "@/components/three/gpu";
 import { WebGLBoundary } from "@/components/three/WebGLBoundary";
 import { CutawayScene } from "./CutawayScene";
@@ -69,7 +69,7 @@ function SceneSwitch({ state, go, reducedMotion }: StageProps) {
 
 export default function ExploreStage({ state, go, reducedMotion }: StageProps) {
   const [generation, setGeneration] = useState(0);
-  const [dpr, setDpr] = useState(1.75);
+  const [dpr, setDpr] = useState(initialDpr);
   const failure = useExploreStore((s) => s.failure);
   const attempt = useExploreStore((s) => s.attempt);
   const root = useRef<RootState | null>(null);
@@ -121,7 +121,7 @@ export default function ExploreStage({ state, go, reducedMotion }: StageProps) {
         style={{ touchAction: "none" }}
       >
         <color attach="background" args={["#071224"]} />
-        <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(1.75)} />
+        <AdaptiveQuality onDpr={setDpr} />
         {/* SceneReady shares the boundary, so the veil only lifts once the scene has resolved and drawn. */}
         <Suspense fallback={null}>
           <SceneSwitch state={state} go={go} reducedMotion={reducedMotion} />

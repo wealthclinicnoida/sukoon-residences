@@ -6,12 +6,24 @@ import { useEffect, useRef, type RefObject } from "react";
 import * as THREE from "three";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { ownedCanvasTexture } from "@/components/three/canvas-textures";
-import { buildVegetationGeometry, type TreeKind } from "@/components/three/Vegetation";
+import type { PbrTextures } from "@/components/three/pbr-textures";
+import { bloomFor, createPostPipeline, gradeForMood, type GradeSettings, type PostPipeline } from "@/components/three/post-pipeline";
+import { prepareFrame } from "@/components/three/frame-cache";
+import { NO_REFLECT_LAYER, postTier, quality, setQualityHigh } from "@/components/three/post-state";
+import { createRain } from "@/components/three/rain-core";
+import { createReflectiveWater, type ReflectiveSurface } from "@/components/three/reflective-water";
+import { applyRockSets, buildBoulder, createRockMaterial } from "@/components/three/rocks";
+import { buildDriveGeometry, litterAt, SITE_TERRAIN } from "@/components/three/site-ground";
+import { applyTerrainSets, buildTerrainGeometry, createTerrainMaterial, valueNoise } from "@/components/three/terrain-material";
+import { buildFarForest, buildFarTerrain, buildGanga, buildValleyLights, createFarTerrainMaterial, createRiverMaterial, createValleyLightsMaterial } from "@/components/three/valley-context";
+import { buildVegetationGeometry, driveFoliage, withWind, type TreeKind } from "@/components/three/Vegetation";
+import { applyWetness, createLiveWeather, publishWeather, stepWeather } from "@/components/three/weather-state";
+import type { WeatherId } from "@/data/weather-options";
 import { hdris, pbrSets, type PbrSetId } from "@/lib/pbr-sets";
 import { mulberry32 } from "@/lib/plates";
 import { COURT, DRIVE, groundAt, SITE_HX, SITE_HZ, VALLEY_FLOOR } from "@/lib/site-terrain";
 import { palette } from "@/lib/tokens";
-import { MASSING_SKY } from "./massing-sky";
+import { MASSING_SKY, MASSING_WEATHER } from "./massing-sky";
 
 export interface MassingLevel {
   id: string;
@@ -57,6 +69,8 @@ export interface MassingControl {
   steered: boolean;
   /** 0 overcast day … 1 dusk (lamps on behind the glass). */
   dusk: number;
+  /** Clear, Mist or Rain: fog and mist decks, rain streaks, wet stone and a rippled pool. */
+  weather: WeatherId;
   wake: () => void;
 }
 
@@ -83,6 +97,21 @@ const LOOK = {
   day: { env: 1.0, sun: "#FFF0DC", sunI: 2.1, sunPos: [-80, 72, -34] as const, exposure: 1.0, lamps: 0, mistO: 0.5 },
   dusk: { env: 0.16, sun: "#F2A36E", sunI: 0.55, sunPos: [-110, 16, -10] as const, exposure: 1.15, lamps: 1.9, mistO: 0.42 },
 };
+
+/** Lit basin under the pool's reflection (linear). */
+const BASIN = new THREE.Color("#0d3135");
+
+/** Blend two grades (day ↔ dusk) so the colour grade eases with the light. */
+function mixGrade(a: GradeSettings, b: GradeSettings, t: number): GradeSettings {
+  const l = (x: number, y: number) => x + (y - x) * t;
+  const v = (x: readonly number[], y: readonly number[]) => [l(x[0], y[0]), l(x[1], y[1]), l(x[2], y[2])] as [number, number, number];
+  return { lift: v(a.lift, b.lift), gain: v(a.gain, b.gain), saturation: l(a.saturation, b.saturation), contrast: l(a.contrast, b.contrast), vignette: l(a.vignette, b.vignette) };
+}
+
+/** Local slope (rise over run) of the site terrain. */
+function slopeAt(x: number, z: number): number {
+  return Math.hypot(groundAt(x + 1, z) - groundAt(x - 1, z), groundAt(x, z + 1) - groundAt(x, z - 1)) / 2;
+}
 
 /**
  * Slab and enclosure per level use, in the language of the /explore model: a solid plinth
@@ -173,7 +202,19 @@ interface TreeSpot {
 function plantSite(): TreeSpot[] {
   const rand = mulberry32(2041);
   const out: TreeSpot[] = [];
-  const add = (x: number, z: number, h: number, kind: TreeKind) => out.push({ x, y: groundAt(x, z), z, h, kind });
+  // Keep the orbit ring clear: the camera circles the target 100–195 m out (the mobile fit
+  // and the exploded pull-back included) across the visitor's ±80° and the idle sway, about
+  // 10 + 0.21·r metres up. Nothing taller than that, less a margin, may stand on the ring.
+  const inOrbit = (x: number, z: number, h: number) => {
+    const r = Math.hypot(x, z + 6);
+    if (r < 100 || r > 195) return false;
+    const bearing = ((Math.atan2(x, -(z + 6)) * 180) / Math.PI + 360) % 360;
+    const off = Math.abs(((bearing - BASE_BEARING + 540) % 360) - 180);
+    return off < 110 && groundAt(x, z) + h > 10 + r * 0.21 - 8;
+  };
+  const add = (x: number, z: number, h: number, kind: TreeKind) => {
+    if (!inOrbit(x, z, h)) out.push({ x, y: groundAt(x, z), z, h, kind });
+  };
   const inCourt = (x: number, z: number) => x > COURT.x0 - 2 && x < COURT.x1 + 3 && z > COURT.z0 - 3 && z < COURT.z1 + 2;
   const onDrive = (x: number, z: number) => x > DRIVE.x0 - 2.5 && x < DRIVE.x1 + 2.5 && z > COURT.z1 - 2;
   // Distance (XZ) from the default view's sight line, camera → facade.
@@ -217,7 +258,10 @@ function plantSite(): TreeSpot[] {
     const x = (rand() * 2 - 1) * 85;
     const z = -20 - rand() * 60;
     if (groundAt(x, z) > -14 || toLine(x, z) < 16) continue;
-    add(x, z, 10 + rand() * 7, rand() < 0.7 ? "chir" : "deodar");
+    // Broadleaf oak in the damp gullies, chir and deodar on the open drop.
+    const gully = z < -24 && groundAt(x, z) < -30 && valueNoise(x * 0.04 + 1.7, z * 0.04) > 0.55;
+    if (gully) add(x, z, 9 + rand() * 5, "oak");
+    else add(x, z, 10 + rand() * 7, rand() < 0.7 ? "chir" : "deodar");
   }
   // Cypress columns along the motor court and up the drive.
   for (let z = COURT.z0 + 1; z <= COURT.z1 - 1; z += 3.2) add(COURT.x1 + 1.6, z, 9 + rand() * 2, "cypress");
@@ -276,12 +320,15 @@ export function PortalMassing({ massing, hotspots, onReady, controlRef }: Portal
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
+      // No canvas MSAA: the post pipeline renders the scene into its own multisampled target.
+      renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: "low-power" });
     } catch {
       return; // No WebGL: the SVG poster stays.
     }
     let disposed = false;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    // The shared quality tier (post-state.ts): high caps the pixel ratio at 1.5, low at 1.
+    const pixelRatio = () => Math.min(window.devicePixelRatio || 1, quality.high ? 1.5 : 1);
+    renderer.setPixelRatio(pixelRatio());
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = LOOK.day.exposure;
@@ -294,9 +341,12 @@ export function PortalMassing({ massing, hotspots, onReady, controlRef }: Portal
     const scene = new THREE.Scene();
     const fogDay = new THREE.Color(MASSING_SKY.day.fog);
     const fogDusk = new THREE.Color(MASSING_SKY.dusk.fog);
-    const fog = new THREE.Fog(fogDay.clone(), 150, 520);
+    // Long linear haze so the far spurs and the Ganga read, then melt into the CSS sky.
+    const fog = new THREE.Fog(fogDay.clone(), 240, 2700);
     scene.fog = fog;
-    const camera = new THREE.PerspectiveCamera(30, 1, 1, 1200);
+    const camera = new THREE.PerspectiveCamera(30, 1, 1, 3600);
+    // The main view also draws the rain (kept out of the pool's mirror pass).
+    camera.layers.enable(NO_REFLECT_LAYER);
     const target = new THREE.Vector3(0, 10, -6);
 
     const disposables: { dispose: () => void }[] = [];
@@ -338,8 +388,9 @@ export function PortalMassing({ massing, hotspots, onReady, controlRef }: Portal
         emissiveIntensity: 0,
       }),
     );
-    const walnut = track(new THREE.MeshStandardMaterial({ color: "#8C7259", roughness: 0.7 }));
-    const mullionMat = track(new THREE.MeshStandardMaterial({ color: palette.bronze, metalness: 0.85, roughness: 0.32, envMapIntensity: 1.2 }));
+    // Exterior surfaces take the shared rain wetness (darker, glossier, upward faces first).
+    const walnut = track(applyWetness(new THREE.MeshStandardMaterial({ color: "#8C7259", roughness: 0.7 }), { porosity: 0.45 }));
+    const mullionMat = track(applyWetness(new THREE.MeshStandardMaterial({ color: palette.bronze, metalness: 0.85, roughness: 0.32, envMapIntensity: 1.2 }), { porosity: 0.05 }));
     const balustrade = track(
       new THREE.MeshStandardMaterial({ color: "#B7C6C9", roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.2, depthWrite: false, envMapIntensity: 1.5 }),
     );
@@ -355,6 +406,7 @@ export function PortalMassing({ massing, hotspots, onReady, controlRef }: Portal
 
     const model = new THREE.Group();
     scene.add(model);
+    const pools: ReflectiveSurface[] = [];
     const slabT = 0.45;
     const { width: w, depth: d } = massing;
 
@@ -367,8 +419,8 @@ export function PortalMassing({ massing, hotspots, onReady, controlRef }: Portal
         root,
         centre: level.elevation + level.height / 2,
         glow: 0,
-        stone: track(stoneBase.clone()),
-        concrete: track(concreteBase.clone()),
+        stone: track(applyWetness(stoneBase.clone(), { porosity: 0.7 })),
+        concrete: track(applyWetness(concreteBase.clone(), { porosity: 0.85 })),
         glass: track(glassBase.clone()),
         edges: track(new THREE.LineBasicMaterial({ color: bronze, transparent: true, opacity: 0, depthWrite: false })),
       };
@@ -423,10 +475,25 @@ export function PortalMassing({ massing, hotspots, onReady, controlRef }: Portal
         mullionRow(pw, pdz - pd / 2 - 0.04, level.elevation + slabT + glassH / 2, glassH);
         if (v.terrace) {
           add(root, g.stone, v.terrace, level.elevation - 0.75, 0.75);
-          const pool = new THREE.Mesh(track(new THREE.BoxGeometry(26, 0.06, 5)), water);
-          pool.position.set(0, level.elevation + 0.03, v.terrace[2] - 2);
-          pool.receiveShadow = true;
-          root.add(pool);
+          // The infinity pool: a planar mirror of the ridge and sky through rippled water
+          // (rain rings while it rains); a glossy sheet if the reflection cannot be made.
+          let mirror: ReflectiveSurface | null = null;
+          try {
+            mirror = track(createReflectiveWater(track(new THREE.PlaneGeometry(26, 5)), { fog: true, scale: 0.5 }));
+          } catch {
+            mirror = null;
+          }
+          if (mirror) {
+            mirror.mesh.rotation.x = -Math.PI / 2;
+            mirror.mesh.position.set(0, level.elevation + 0.035, v.terrace[2] - 2);
+            root.add(mirror.mesh);
+            pools.push(mirror);
+          } else {
+            const pool = new THREE.Mesh(track(new THREE.BoxGeometry(26, 0.06, 5)), water);
+            pool.position.set(0, level.elevation + 0.03, v.terrace[2] - 2);
+            pool.receiveShadow = true;
+            root.add(pool);
+          }
           add(root, balustrade, [v.terrace[0] - 0.2, 0.04, v.terrace[2] - v.terrace[1] / 2 + 0.1], level.elevation, 1.05, true);
         }
         if (level.use === "residential") {
@@ -452,69 +519,131 @@ export function PortalMassing({ massing, hotspots, onReady, controlRef }: Portal
     });
     const orderOf = new Map(groups.map((g) => [g.id, g.order]));
 
-    // The ridge the building is stepped into: smooth, shaded by slope and height.
-    const terrainGeo = track(new THREE.PlaneGeometry(340, 340, 170, 170));
-    terrainGeo.rotateX(-Math.PI / 2);
-    terrainGeo.translate(0, 0, -30);
-    {
-      const pos = terrainGeo.getAttribute("position") as THREE.BufferAttribute;
-      for (let i = 0; i < pos.count; i++) pos.setY(i, groundAt(pos.getX(i), pos.getZ(i)));
-      terrainGeo.computeVertexNormals();
-      const nrm = terrainGeo.getAttribute("normal") as THREE.BufferAttribute;
-      const colors = new Float32Array(pos.count * 3);
-      // Multipliers over the (dry, yellow-green) grass photo: moss, dry grass and earth on the slope.
-      const forest = new THREE.Color("#87BDCC");
-      const dry = new THREE.Color("#B9D6E6");
-      const earth = new THREE.Color("#9CB4C2");
-      const court = new THREE.Color("#FFFFFF");
-      const c = new THREE.Color();
-      const noise = (x: number, z: number) => 0.5 + 0.25 * Math.sin(x * 0.11 + z * 0.07) + 0.25 * Math.sin(x * 0.031 - z * 0.09 + 1.3);
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i);
-        const z = pos.getZ(i);
-        const steep = 1 - nrm.getY(i);
-        c.copy(forest).lerp(dry, noise(x, z) * 0.55).lerp(earth, Math.min(1, steep * 2.2));
-        if (x >= COURT.x0 - 0.5 && x <= COURT.x1 && z >= COURT.z0 && z <= COURT.z1) c.copy(court);
-        colors.set([c.r, c.g, c.b], i * 3);
-      }
-      terrainGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    }
-    const groundMat = track(new THREE.MeshStandardMaterial({ color: "#FFFFFF", vertexColors: true, roughness: 0.96 }));
+    // The ridge the building is stepped into: the shared photographed ground (lush and dry
+    // grass, needle litter and bare earth, triplanar rock with moss on the ledges), blended
+    // per pixel with rain puddles in the hollows. Same grid and rules as /explore.
+    const terrainGeo = track(buildTerrainGeometry({ bounds: SITE_TERRAIN, ground: groundAt, litter: litterAt }));
+    const groundMat = track(createTerrainMaterial());
     const terrain = new THREE.Mesh(terrainGeo, groundMat);
     terrain.receiveShadow = true;
     scene.add(terrain);
-    const valleyMat = track(new THREE.MeshStandardMaterial({ color: "#4E5944", roughness: 1 }));
-    const valley = new THREE.Mesh(track(new THREE.PlaneGeometry(1400, 1400)), valleyMat);
-    valley.rotation.x = -Math.PI / 2;
-    valley.position.y = VALLEY_FLOOR - 0.5;
-    scene.add(valley);
+
+    // Motor court and drive: split-slate setts, stone retaining walls with bronze copings.
+    const paving = track(applyWetness(new THREE.MeshStandardMaterial({ color: "#5F625B", roughness: 0.9 }), { porosity: 0.4 }));
+    const courtStone = track(applyWetness(new THREE.MeshStandardMaterial({ color: "#CFC6B4", roughness: 0.85 }), { porosity: 0.7 }));
+    {
+      const block = (mat: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, cast = true) => {
+        const mesh = new THREE.Mesh(track(metricBox(x1 - x0, y1 - y0, z1 - z0)), mat);
+        mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+        mesh.castShadow = cast;
+        mesh.receiveShadow = true;
+        scene.add(mesh);
+      };
+      block(paving, COURT.x0, COURT.x1, -2.5, 0.04, COURT.z0, COURT.z1, false);
+      block(courtStone, COURT.x1, COURT.x1 + 0.6, -2.5, 6.8, COURT.z0, COURT.z1 + 0.6);
+      block(courtStone, COURT.x0, COURT.x1 + 0.6, -2.5, 1.1, COURT.z0 - 0.6, COURT.z0);
+      block(courtStone, SITE_HX, DRIVE.x0, -0.3, 7.2, COURT.z1, COURT.z1 + 0.6);
+      block(mullionMat, COURT.x1 - 0.06, COURT.x1 + 0.66, 6.8, 6.88, COURT.z0 - 0.04, COURT.z1 + 0.64);
+      block(mullionMat, COURT.x0 - 0.04, COURT.x1 + 0.64, 1.1, 1.18, COURT.z0 - 0.66, COURT.z0 + 0.06);
+      block(mullionMat, SITE_HX, DRIVE.x0, 7.2, 7.28, COURT.z1 - 0.06, COURT.z1 + 0.66);
+      const drive = new THREE.Mesh(track(buildDriveGeometry()), paving);
+      drive.receiveShadow = true;
+      scene.add(drive);
+    }
+
+    // Outcrops on the steep valley face and the flanks, scree below them (mossy_rock and
+    // rock_face_03, triplanar; three seeded shapes, instanced).
+    const rockMat = track(createRockMaterial());
+    {
+      const rand = mulberry32(7331);
+      const shapes = [0, 1, 2].map((i) => track(buildBoulder(11 + i * 7)));
+      const spots: { x: number; z: number; s: number; sy: number; yaw: number; tilt: number }[][] = [[], [], []];
+      const clear = (x: number, z: number) =>
+        !(Math.abs(x) < SITE_HX + 6 && z > -SITE_HZ - 24 && z < SITE_HZ + 4) && !(x > COURT.x0 - 3 && x < COURT.x1 + 4 && z > COURT.z0 - 4 && z < 70);
+      let n = 0;
+      for (let guard = 0; guard < 5000 && n < 90; guard++) {
+        const x = (rand() * 2 - 1) * 150;
+        const z = -180 + rand() * 230;
+        if (!clear(x, z)) continue;
+        const slope = slopeAt(x, z);
+        const big = slope > 0.55;
+        if (!big && (slope < 0.25 || rand() > 0.35)) continue;
+        spots[n % 3].push({ x, z, s: big ? 2.2 + rand() * 3.4 : 0.4 + rand() * 0.8, sy: 0.55 + rand() * 0.3, yaw: rand() * 6.28, tilt: (rand() - 0.5) * 0.6 });
+        n++;
+      }
+      const o = new THREE.Object3D();
+      const tone = new THREE.Color();
+      spots.forEach((list, i) => {
+        if (!list.length) return;
+        const mesh = track(new THREE.InstancedMesh(shapes[i], rockMat, list.length));
+        list.forEach((r, k) => {
+          o.position.set(r.x, groundAt(r.x, r.z) - r.s * 0.18, r.z);
+          o.rotation.set(r.tilt, r.yaw, r.tilt * 0.5);
+          o.scale.set(r.s, r.s * r.sy, r.s * (0.8 + 0.4 * ((k * 7) % 5) / 5));
+          o.updateMatrix();
+          mesh.setMatrixAt(k, o.matrix);
+          const v = 0.82 + ((k * 13) % 7) / 20;
+          mesh.setColorAt(k, tone.setRGB(v, v, v * 0.96));
+        });
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.computeBoundingSphere();
+        scene.add(mesh);
+      });
+    }
+
+    // The 360° outlook: foothill spurs and the far bank, the curved Ganga with its bars,
+    // far forest on the spurs, and the valley's lights after dusk (valley-context.ts).
+    const farTerrain = new THREE.Mesh(track(buildFarTerrain()), track(createFarTerrainMaterial()));
+    farTerrain.renderOrder = -2;
+    const farForest = new THREE.Mesh(track(buildFarForest(1800)), track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true })));
+    const riverMat = track(createRiverMaterial());
+    const river = new THREE.Mesh(track(buildGanga()), riverMat);
+    river.renderOrder = 1;
+    const lightsMat = track(createValleyLightsMaterial());
+    const valleyLights = new THREE.Points(track(buildValleyLights()), lightsMat);
+    valleyLights.frustumCulled = false;
+    valleyLights.renderOrder = 2;
+    scene.add(farTerrain, farForest, river, valleyLights);
 
     // Planting: instanced cores (trunk + tiers) and alpha-tested needle / leaf cards.
     const needles = track(ownedCanvasTexture("needles"));
     const leaves = track(ownedCanvasTexture("leaves"));
+    // Wind in the vertex shader (gust waves, stronger in the rain), crown occlusion and a
+    // back-light through the leaves; driven each frame by driveFoliage.
     const coreMat = {
-      needles: track(new THREE.MeshStandardMaterial({ color: "#34483A", roughness: 0.92, vertexColors: true })),
-      leaves: track(new THREE.MeshStandardMaterial({ color: "#44553A", roughness: 0.92, vertexColors: true })),
+      needles: track(withWind(new THREE.MeshStandardMaterial({ color: "#34483A", roughness: 0.92, vertexColors: true }), 0.012, true, 0.12)),
+      leaves: track(withWind(new THREE.MeshStandardMaterial({ color: "#44553A", roughness: 0.92, vertexColors: true }), 0.012, true, 0.12)),
     };
     const cardMat = {
-      needles: track(new THREE.MeshStandardMaterial({ color: "#E4ECDC", map: needles, alphaTest: 0.42, alphaToCoverage: true, roughness: 0.88, vertexColors: true, side: THREE.DoubleSide })),
-      leaves: track(new THREE.MeshStandardMaterial({ color: "#E6ECDA", map: leaves, alphaTest: 0.42, alphaToCoverage: true, roughness: 0.88, vertexColors: true, side: THREE.DoubleSide })),
+      needles: track(
+        withWind(new THREE.MeshStandardMaterial({ color: "#E4ECDC", map: needles, alphaTest: 0.42, alphaToCoverage: true, roughness: 0.88, vertexColors: true, side: THREE.DoubleSide }), 0.014, true, 0.32),
+      ),
+      leaves: track(
+        withWind(new THREE.MeshStandardMaterial({ color: "#E6ECDA", map: leaves, alphaTest: 0.42, alphaToCoverage: true, roughness: 0.88, vertexColors: true, side: THREE.DoubleSide }), 0.014, true, 0.55),
+      ),
     };
-    const tint: Record<TreeKind, [number, number, number]> = { deodar: [0.86, 0.97, 1.0], chir: [1.06, 1.04, 0.8], cypress: [0.86, 0.95, 0.84], shrub: [1, 1, 0.94] };
+    const barkMat = track(withWind(new THREE.MeshStandardMaterial({ color: "#4A3C31", roughness: 0.95, vertexColors: true }), 0.012, true, 0));
+    const tint: Record<TreeKind, [number, number, number]> = { deodar: [0.86, 0.97, 1.0], chir: [1.06, 1.04, 0.8], cypress: [0.86, 0.95, 0.84], shrub: [1, 1, 0.94], oak: [0.9, 0.98, 0.86] };
     {
       const spots = plantSite();
       const rand = mulberry32(77);
       const o = new THREE.Object3D();
       const tone = new THREE.Color();
-      for (const kind of ["deodar", "chir", "cypress", "shrub"] as const) {
+      for (const kind of ["deodar", "chir", "cypress", "shrub", "oak"] as const) {
         const items = spots.filter((s) => s.kind === kind);
         if (!items.length) continue;
         const geo = buildVegetationGeometry(kind);
         track(geo.core);
         track(geo.cards);
-        const spray = kind === "shrub" ? "leaves" : "needles";
+        track(geo.trunk);
+        const spray = kind === "shrub" || kind === "oak" ? "leaves" : "needles";
         const core = track(new THREE.InstancedMesh(geo.core, coreMat[spray], items.length));
         const cards = track(new THREE.InstancedMesh(geo.cards, cardMat[spray], items.length));
+        const hasTrunk = (geo.trunk.getAttribute("position")?.count ?? 0) > 0;
+        const trunk = hasTrunk ? track(new THREE.InstancedMesh(geo.trunk, barkMat, items.length)) : null;
         items.forEach((t, i) => {
           const spread = 0.9 + rand() * 0.25;
           o.position.set(t.x, t.y - 0.05, t.z);
@@ -523,6 +652,7 @@ export function PortalMassing({ massing, hotspots, onReady, controlRef }: Portal
           o.updateMatrix();
           core.setMatrixAt(i, o.matrix);
           cards.setMatrixAt(i, o.matrix);
+          trunk?.setMatrixAt(i, o.matrix);
           const v = 0.86 + rand() * 0.26;
           const [tr, tg, tb] = tint[kind];
           tone.setRGB(tr * v, tg * v, tb * v);
@@ -532,7 +662,11 @@ export function PortalMassing({ massing, hotspots, onReady, controlRef }: Portal
         core.castShadow = true;
         core.receiveShadow = true;
         cards.receiveShadow = true;
-        for (const mesh of [core, cards]) {
+        if (trunk) {
+          trunk.castShadow = true;
+          trunk.receiveShadow = true;
+        }
+        for (const mesh of trunk ? [core, cards, trunk] : [core, cards]) {
           mesh.instanceMatrix.needsUpdate = true;
           if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
           mesh.computeBoundingSphere();
@@ -570,37 +704,46 @@ export function PortalMassing({ massing, hotspots, onReady, controlRef }: Portal
         t.wrapS = THREE.RepeatWrapping;
         t.wrapT = THREE.RepeatWrapping;
         t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-        t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
         owned.push(t);
         return t;
       });
-    const applySet = (id: PbrSetId, sizeM: number, mats: THREE.MeshStandardMaterial[], roughness = true) => {
+    /** Bind a set to metric-UV materials; `tint` is a linear multiplier over the photograph. */
+    const applySet = (id: PbrSetId, sizeM: number, mats: THREE.MeshStandardMaterial[], roughness = true, tint: [number, number, number] = [1, 1, 1], normalScale = 0.6) => {
       const set = pbrSets[id];
       return Promise.all([loadTex(set.map, true), loadTex(set.normal, false), roughness && set.roughness ? loadTex(set.roughness, false) : Promise.resolve(null)]).then(([map, normal, rough]) => {
         for (const t of [map, normal, rough]) t?.repeat.set(1 / sizeM, 1 / sizeM);
         for (const mat of mats) {
           mat.map = map;
           mat.normalMap = normal;
-          mat.normalScale.set(0.6, 0.6);
+          mat.normalScale.set(normalScale, normalScale);
           if (rough) mat.roughnessMap = rough;
-          mat.color.set("#FFFFFF");
+          mat.color.setRGB(...tint);
           mat.needsUpdate = true;
         }
       });
     };
+    /** A whole set at repeat 1, for the world-projected terrain and rock shaders. */
+    const loadSet = (id: PbrSetId): Promise<PbrTextures> => {
+      const set = pbrSets[id];
+      return Promise.all([loadTex(set.map, true), loadTex(set.normal, false), set.roughness ? loadTex(set.roughness, false) : Promise.resolve(null)]).then(([map, normalMap, roughnessMap]) => ({
+        map,
+        normalMap,
+        roughnessMap,
+      }));
+    };
     const stoneMats = groups.map((g) => g.stone);
     const concreteMats = groups.map((g) => g.concrete);
     const assets = Promise.allSettled([
-      applySet("limestone", pbrSets.limestone.sizeM, stoneMats),
+      applySet("limestone", pbrSets.limestone.sizeM, [...stoneMats, courtStone]),
       applySet("concrete", pbrSets.concrete.sizeM, concreteMats),
       applySet("walnut", 1.2, [walnut]),
-      Promise.all([loadTex(pbrSets.grass.map, true), loadTex(pbrSets.grass.normal, false)]).then(([map, normal]) => {
-        map.repeat.set(340 / 2.4, 340 / 2.4);
-        normal.repeat.copy(map.repeat);
-        groundMat.map = map;
-        groundMat.normalMap = normal;
-        groundMat.normalScale.set(0.7, 0.7);
-        groundMat.needsUpdate = true;
+      applySet("paving", pbrSets.paving.sizeM, [paving], true, [1.5, 1.66, 1.62], 0.8),
+      applySet("bark", 1, [barkMat], true, [0.59, 0.5, 0.44], 1.2),
+      // The terrain reads only the earth photograph (its normal and roughness stay unloaded).
+      Promise.all([loadSet("grass"), loadSet("rock"), loadTex(pbrSets.earth.map, true), loadSet("litter"), loadSet("mossyRock")]).then(([grass, rock, earthMap, litter, moss]) => {
+        applyTerrainSets(groundMat, { grass, rock, earth: { map: earthMap, normalMap: earthMap, roughnessMap: null }, litter, moss });
+        applyRockSets(rockMat, rock, moss);
       }),
       new HDRLoader().loadAsync(hdris.sky.url).then((hdr) => {
         if (disposed) {
@@ -620,6 +763,40 @@ export function PortalMassing({ massing, hotspots, onReady, controlRef }: Portal
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const projected = new THREE.Vector3();
+
+    // Weather: the massing's own live state (not the /explore singleton), eased toward the
+    // teaser's Clear / Mist / Rain choice and frozen under reduced motion.
+    const weather = createLiveWeather(controlRef.current.weather);
+    // 6000 streaks fill the 90 m box at full rain; the low tier draws half of them.
+    const rain = track(createRain({ count: 6000, box: [90, 60, 90], length: 0.9, width: 0.014 }));
+    scene.add(rain.mesh);
+    const rainDay = new THREE.Color("#C4CACF");
+    const rainDusk = new THREE.Color("#55607A");
+    const rainColor = new THREE.Color();
+    const weatherFog = {
+      mist: [new THREE.Color(MASSING_WEATHER.mist.day.fog), new THREE.Color(MASSING_WEATHER.mist.dusk.fog)] as const,
+      rain: [new THREE.Color(MASSING_WEATHER.rain.day.fog), new THREE.Color(MASSING_WEATHER.rain.dusk.fog)] as const,
+    };
+    const tmpColor = new THREE.Color();
+    const sunDir = new THREE.Vector3();
+    const sunLight = new THREE.Color();
+    const zenithDay = new THREE.Color("#8E9DAA");
+    const zenithDusk = new THREE.Color("#3D3A55");
+    const gradeDay = gradeForMood("high-sun");
+    const gradeDusk = gradeForMood("twilight");
+    let foliageDt = 0;
+
+    // Post: height fog with Mie and mist decks (sky pixels stay clear for the CSS sky),
+    // selective bloom on the lamps and glints, the grade, then one ACES + sRGB pass.
+    let post: PostPipeline | null = null;
+    try {
+      const tier = postTier();
+      post = createPostPipeline(renderer, scene, camera, { atmosphere: true, samples: tier.samples, bloomResolution: tier.bloom });
+    } catch {
+      post = null;
+    }
+    // The pipeline's feathered mist decks replace the flat mist sheets (kept as the fallback).
+    if (post) for (const { mesh } of mist) mesh.visible = false;
     let width = 1;
     let height = 1;
 
@@ -631,18 +808,73 @@ export function PortalMassing({ massing, hotspots, onReady, controlRef }: Portal
 
     const applyLook = (now: number) => {
       const t = s.dusk;
+      const wr = weather.rain;
+      // Rain also raises some mist; the Mist view's own weight is what lies beyond that.
+      const wm = Math.max(0, weather.mist - 0.45 * wr);
       fog.color.copy(fogDay).lerp(fogDusk, t);
+      fog.color.lerp(tmpColor.copy(weatherFog.mist[0]).lerp(weatherFog.mist[1], t), wm);
+      fog.color.lerp(tmpColor.copy(weatherFog.rain[0]).lerp(weatherFog.rain[1], t), wr);
+      fog.near = lerp(240, 30, Math.min(1, wm * 0.9 + wr * 0.45));
+      fog.far = lerp(2700, 620, Math.min(1, wm * 0.85 + wr * 0.55));
       sun.color.copy(sunDay).lerp(sunDusk, t);
-      sun.intensity = lerp(LOOK.day.sunI, LOOK.dusk.sunI, t);
+      sun.intensity = lerp(LOOK.day.sunI, LOOK.dusk.sunI, t) * (1 - 0.75 * wr) * (1 - 0.35 * wm);
       sun.position.set(lerp(LOOK.day.sunPos[0], LOOK.dusk.sunPos[0], t), lerp(LOOK.day.sunPos[1], LOOK.dusk.sunPos[1], t), lerp(LOOK.day.sunPos[2], LOOK.dusk.sunPos[2], t));
-      scene.environmentIntensity = lerp(LOOK.day.env, LOOK.dusk.env, t);
+      sunDir.copy(sun.position).sub(sun.target.position).normalize();
+      sunLight.copy(sun.color).multiplyScalar(sun.intensity);
+      scene.environmentIntensity = lerp(LOOK.day.env, LOOK.dusk.env, t) * (1 - 0.3 * wr);
       hemi.color.set("#C6CFD6").lerp(fogDusk, t * 0.8);
-      renderer.toneMappingExposure = lerp(LOOK.day.exposure, LOOK.dusk.exposure, t);
-      valleyMat.color.set("#4E5944").lerp(fogDusk, t * 0.6);
+      renderer.toneMappingExposure = lerp(LOOK.day.exposure, LOOK.dusk.exposure, t) * (1 - 0.1 * wr);
+
+      // Pool, river and the valley's lights follow the same light and weather.
+      for (const pool of pools) {
+        const u = pool.uniforms;
+        u.uTime.value = weather.time;
+        u.uRain.value = wr;
+        u.uWave.value = 1 + weather.gust * 0.6 + wr * 0.8;
+        (u.uBody.value as THREE.Color).copy(BASIN).multiplyScalar(lerp(1.5, 0.35, t) * (1 - 0.3 * wr));
+        (u.uSunDir.value as THREE.Vector3).copy(sunDir);
+        (u.uSunColor.value as THREE.Color).copy(sunLight).multiplyScalar(1 - 0.85 * wr);
+        u.uGlow.value = t * 0.28;
+      }
+      const ru = riverMat.uniforms;
+      (ru.uHorizon.value as THREE.Color).copy(fog.color);
+      (ru.uZenith.value as THREE.Color).copy(zenithDay).lerp(zenithDusk, t).lerp(fog.color, wr * 0.6);
+      (ru.uSunDir.value as THREE.Vector3).copy(sunDir);
+      (ru.uSunColor.value as THREE.Color).copy(sunLight).multiplyScalar(1 - 0.85 * wr);
+      ru.uTime.value = weather.time;
+      ru.uRain.value = wr;
+      const lu = lightsMat.uniforms;
+      lu.uOn.value = THREE.MathUtils.smoothstep(t, 0.35, 0.8) * (1 - 0.35 * wr) * (1 - 0.5 * wm);
+      lu.uTime.value = weather.time;
+      lu.uScale.value = height * 0.9;
+      rainColor.copy(rainDay).lerp(rainDusk, t);
+
+      if (post) {
+        post.atmosphere({
+          fogColor: fog.color,
+          sunColor: tmpColor.copy(sunLight).multiplyScalar(0.22),
+          sunDir,
+          density: 0.004 + 0.012 * wm + 0.006 * wr,
+          falloff: 0.055,
+          base: VALLEY_FLOOR,
+          distance: 0,
+          skyFog: 0,
+          mie: lerp(0.35, 0.6, t) * (1 - 0.6 * wr),
+          mist: Math.min(1, 0.4 + wm * 0.6 + wr * 0.2),
+          decks: [VALLEY_FLOOR + 10, VALLEY_FLOOR + 34],
+          droplets: 0,
+          time: weather.time,
+        });
+        post.bloom(bloomFor(t));
+        const grade = mixGrade(gradeDay, gradeDusk, t);
+        const wet = gradeForMood("", wr);
+        post.grade({ ...grade, saturation: grade.saturation * wet.saturation, contrast: grade.contrast * wet.contrast, vignette: grade.vignette + (wet.vignette - 0.18) });
+      }
+
       const drift = reduced ? 0 : now / 1000;
       mist.forEach(({ mesh, mat, base }, i) => {
         mat.color.copy(mistDay).lerp(mistDusk, t);
-        mat.opacity = lerp(LOOK.day.mistO, LOOK.dusk.mistO, t) * base.o;
+        mat.opacity = Math.min(1, lerp(LOOK.day.mistO, LOOK.dusk.mistO, t) * base.o * (1 + 0.8 * wm + 0.4 * wr));
         mesh.position.x = base.x + Math.sin(drift * 0.035 + i * 2.1) * 14;
         mesh.position.z = base.z + Math.cos(drift * 0.027 + i) * 6;
       });
@@ -663,6 +895,12 @@ export function PortalMassing({ massing, hotspots, onReady, controlRef }: Portal
       if (!c.steered) s.sway = ease(s.sway, swayAt(now), 2.5);
       s.dusk = ease(s.dusk, c.dusk, 1.6);
       settled &&= near(s.dusk, c.dusk);
+
+      weather.target = c.weather;
+      const before = weather.rain + weather.mist + weather.wet + weather.gust;
+      stepWeather(weather, dt, { snap: reduced, still: reduced });
+      settled &&= Math.abs(weather.rain + weather.mist + weather.wet + weather.gust - before) < 1e-4;
+      foliageDt += dt;
 
       const focus = c.focus;
       s.dim = ease(s.dim, focus ? 1 : 0, 6);
@@ -698,7 +936,8 @@ export function PortalMassing({ massing, hotspots, onReady, controlRef }: Portal
       s.pitch = ease(s.pitch, pitchTo, 3);
       settled &&= near(s.ty, tyTo) && near(s.pitch, pitchTo);
 
-      return settled && (c.steered || reduced);
+      // Falling rain keeps the loop running (unless motion is reduced: then it hangs still).
+      return settled && (c.steered || reduced) && (reduced || weather.rain < 0.01);
     };
 
     const place = () => {
@@ -729,6 +968,7 @@ export function PortalMassing({ massing, hotspots, onReady, controlRef }: Portal
       width = Math.max(1, host.clientWidth);
       height = Math.max(1, host.clientHeight);
       renderer.setSize(width, height, false);
+      post?.setSize(width, height, renderer.getPixelRatio());
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
     };
@@ -742,19 +982,58 @@ export function PortalMassing({ massing, hotspots, onReady, controlRef }: Portal
       if (!live) return;
       applyLook(now);
       place();
-      renderer.render(scene, camera);
+      publishWeather(weather);
+      driveFoliage(foliageDt, sunDir, sunLight, reduced);
+      foliageDt = 0;
+      rain.update(camera, weather.time, weather.rain * (quality.high ? 1 : 0.5), weather.gust, rainColor, height);
+      // Shadows and the pool mirror re-render only when something they show has changed.
+      prepareFrame(renderer, scene, camera);
+      if (post) post.render(1 / 60);
+      else renderer.render(scene, camera);
       if (!readySent) {
         readySent = true;
         onReady(true);
       }
     };
+    // Frame timer for the quality tier: over 2 s of back-to-back frames, an average under
+    // 30 fps drops to the low tier (pixel ratio 1, no MSAA, half-res bloom, half the rain).
+    // It never steps back up, so a GPU on the edge cannot oscillate. The first frames
+    // (shader compiles, texture uploads) are not counted.
+    const timer = { ms: 0, frames: 0, warmup: 45 };
+    const lowerTier = () => {
+      setQualityHigh(false);
+      renderer.setPixelRatio(pixelRatio());
+      const tier = postTier();
+      post?.setQuality(tier.samples, tier.bloom);
+      resize();
+    };
+    const time = (interval: number) => {
+      if (!quality.high) {
+        if (renderer.getPixelRatio() !== pixelRatio()) lowerTier();
+        return;
+      }
+      if (interval <= 0 || interval > 250) return; // first frame after a pause, or a tab switch
+      if (timer.warmup > 0) {
+        timer.warmup -= 1;
+        return;
+      }
+      timer.ms += interval;
+      timer.frames += 1;
+      if (timer.ms < 2000) return;
+      const slow = timer.ms / timer.frames > 1000 / 30;
+      timer.ms = 0;
+      timer.frames = 0;
+      if (slow) lowerTier();
+    };
     const frame = (now: number) => {
       raf = 0;
       if (!inView || document.hidden || !live) return;
-      const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+      const interval = now - last;
+      const dt = Math.min(0.1, Math.max(0, interval / 1000));
       last = now;
       const idle = step(now, dt);
       render(now);
+      time(interval);
       // Mist keeps drifting while the view sways; a steered, settled view goes idle.
       if (!idle) raf = requestAnimationFrame(frame);
     };
@@ -771,7 +1050,7 @@ export function PortalMassing({ massing, hotspots, onReady, controlRef }: Portal
     resize();
     const ro = new ResizeObserver(() => {
       resize();
-      render(performance.now());
+      if (inView && !document.hidden) render(performance.now());
     });
     ro.observe(host);
     const io = new IntersectionObserver(([entry]) => {
@@ -782,6 +1061,14 @@ export function PortalMassing({ massing, hotspots, onReady, controlRef }: Portal
     io.observe(host);
     const onVisibility = () => (document.hidden ? stop() : start());
     document.addEventListener("visibilitychange", onVisibility);
+    // A lost context (GPU reset, too many tabs): stop drawing and let the poster return.
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      live = false;
+      stop();
+      onReady(false);
+    };
+    renderer.domElement.addEventListener("webglcontextlost", onContextLost);
     const control = controlRef.current;
     control.wake = start;
 
@@ -804,7 +1091,9 @@ export function PortalMassing({ massing, hotspots, onReady, controlRef }: Portal
       ro.disconnect();
       io.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
+      renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       onReady(false);
+      post?.dispose();
       scene.environment = null;
       sun.shadow.dispose();
       for (const t of owned) t.dispose();

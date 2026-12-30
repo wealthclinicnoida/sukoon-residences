@@ -28,12 +28,14 @@ import type { LevelId } from "@/data/ids";
 import { building, MEZZANINE_HEIGHT_M, type BuildingLevel } from "@/data/residences";
 import { mulberry32 } from "@/lib/plates";
 import { canvasTexture } from "@/components/three/canvas-textures";
-import { cachedGeometry, metricBox } from "@/components/three/geometry";
+import { cachedGeometry, metricBox, metricPlane, metricRoundedBox } from "@/components/three/geometry";
 import { customMaterial, presetMaterial } from "@/components/three/materials";
+import { createGlass } from "@/components/three/glass";
 import { duskOf, liveMood } from "@/components/three/mood";
 import { ReflectionPool } from "@/components/three/ReflectionPool";
-import { Forest, vegetationMaterials, type TreeSpec } from "@/components/three/Vegetation";
-import { Bx, Cyl } from "@/components/explore/residence/parts";
+import { Forest, Plant, vegetationMaterials, type TreeSpec } from "@/components/three/Vegetation";
+import { applyWetness } from "@/components/three/weather-state";
+import { Bx, Cyl, RBx, Rod } from "@/components/explore/residence/parts";
 import { useExploreStore } from "../explore-store";
 import { isolationTarget, liveFade, liveLift } from "./isolation";
 
@@ -72,12 +74,19 @@ interface LevelMats {
   /** Balustrade glass: low-iron, almost invisible but for its reflections. */
   rail: THREE.MeshPhysicalMaterial;
   bronze: THREE.MeshPhysicalMaterial;
+  /** Oiled teak decking (terraces, lounger frames). */
   deck: THREE.MeshPhysicalMaterial;
+  /** Honed Kota stone paving. */
+  paving: THREE.MeshPhysicalMaterial;
   water: THREE.MeshPhysicalMaterial;
   /** The rooms seen through the glass (day image, night lights). */
   interior: THREE.ShaderMaterial;
   downlight: THREE.MeshStandardMaterial;
   planting: THREE.MeshStandardMaterial;
+  /** Bark mulch in the planters. */
+  soil: THREE.MeshStandardMaterial;
+  /** Lounger cushions. */
+  cushion: THREE.MeshPhysicalMaterial;
   void: THREE.MeshStandardMaterial;
   ring: THREE.LineBasicMaterial;
 }
@@ -134,23 +143,23 @@ function createInterior(): THREE.ShaderMaterial {
 
 function levelMats(id: LevelId): LevelMats {
   return {
-    stone: presetMaterial("facade-limestone", id),
-    cedar: presetMaterial("facade-cedar", id),
-    concrete: presetMaterial("concrete-board", id),
-    glass: customMaterial(
-      `facade-glass|${id}`,
-      () => new THREE.MeshPhysicalMaterial({ color: "#A9BCBD", roughness: 0.035, metalness: 0, transmission: 1, thickness: 0, ior: 1.52, envMapIntensity: 1.35 }),
-    ),
-    rail: customMaterial(
-      `rail-glass|${id}`,
-      () => new THREE.MeshPhysicalMaterial({ color: "#D2E2DD", roughness: 0.02, metalness: 0, transmission: 1, thickness: 0, ior: 1.52, envMapIntensity: 1.6 }),
-    ),
-    bronze: presetMaterial("metal-matte-bronze", id),
-    deck: presetMaterial("floor-river-stone", id),
+    // Exterior finishes take the shared wetness (weather-state.ts): idempotent per material.
+    stone: applyWetness(presetMaterial("facade-limestone", id), { porosity: 0.7 }),
+    cedar: applyWetness(presetMaterial("facade-cedar", id), { porosity: 0.45, coat: true }),
+    concrete: applyWetness(presetMaterial("concrete-board", id), { porosity: 0.8 }),
+    // Blended, not transmissive: three's transmission re-rendered the whole site into an
+    // extra full-size target every frame (and again inside the pool mirror). glass.ts.
+    glass: customMaterial(`facade-glass|${id}`, () => createGlass({ color: "#1E2A2C", opacity: 0.5, roughness: 0.035, envMapIntensity: 1.35 })),
+    rail: customMaterial(`rail-glass|${id}`, () => createGlass({ color: "#2A3634", opacity: 0.28, roughness: 0.02, envMapIntensity: 1.6 })),
+    bronze: applyWetness(presetMaterial("metal-matte-bronze", id), { porosity: 0.05, coat: true }),
+    deck: applyWetness(presetMaterial("deck-teak", id), { porosity: 0.5, coat: true }),
+    paving: applyWetness(presetMaterial("floor-river-stone", id), { porosity: 0.4, coat: true }),
     water: presetMaterial("pool-water", id),
     interior: customMaterial(`interior|${id}`, createInterior),
     downlight: customMaterial(`downlight|${id}`, () => new THREE.MeshStandardMaterial({ color: "#3A352F", roughness: 0.6, emissive: "#F4C98A", emissiveIntensity: 0 })),
     planting: customMaterial(`planting|${id}`, () => new THREE.MeshStandardMaterial({ color: "#39432F", roughness: 1 })),
+    soil: applyWetness(presetMaterial("mulch-gravel", `out-${id}`), { porosity: 1 }),
+    cushion: presetMaterial("fabric-linen", `out-${id}`),
     void: customMaterial(`void|${id}`, () => new THREE.MeshStandardMaterial({ color: "#16191C", roughness: 1 })),
     ring: customMaterial(`ring|${id}`, () => new THREE.LineBasicMaterial({ color: "#A88B5D", transparent: true, opacity: 0, depthTest: false })),
   };
@@ -160,7 +169,7 @@ function levelMats(id: LevelId): LevelMats {
 const WARM_WHITE = new THREE.Color("#FFF1DE");
 
 /** Levels whose decks or roofs carry planting (their vegetation fades with them). */
-const GARDEN_LEVELS: ReadonlySet<LevelId> = new Set<LevelId>(["F1", "F2", "F4", "F5"]);
+const GARDEN_LEVELS: ReadonlySet<LevelId> = new Set<LevelId>(["B1", "F1", "F2", "F4", "F5"]);
 
 /** Meshes that never cast a shadow, whatever the isolation state (glass, room planes). */
 const NO_CAST = { noCast: true };
@@ -191,9 +200,11 @@ interface FinsProps {
   w: number;
   d: number;
   material: THREE.Material;
+  /** Louvre angle about the vertical, radians (cedar fins turn to cut the low sun). */
+  yaw?: number;
 }
 
-function Fins({ points, y, h, w, d, material }: FinsProps) {
+function Fins({ points, y, h, w, d, material, yaw = 0 }: FinsProps) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const geometry = metricBox(w, h, d);
   useLayoutEffect(() => {
@@ -202,14 +213,18 @@ function Fins({ points, y, h, w, d, material }: FinsProps) {
     const o = new THREE.Object3D();
     points.forEach(([x, z], i) => {
       o.position.set(x, y + h / 2, z);
+      o.rotation.set(0, yaw, 0);
       o.updateMatrix();
       mesh.setMatrixAt(i, o.matrix);
     });
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
-  }, [points, y, h]);
+  }, [points, y, h, yaw]);
   return <instancedMesh ref={ref} args={[geometry, material, points.length]} castShadow receiveShadow />;
 }
+
+/** Cedar louvres turn 20 degrees off the facade, so they read as blades rather than a wall. */
+const LOUVRE = 0.35;
 
 /** Width of one painted room bay on the interior plane, in metres. */
 const ROOM_BAY = 6;
@@ -295,20 +310,30 @@ function Balustrade({ axis, at, from, to, y, m }: { axis: "x" | "z"; at: number;
     }
     return { panels, spigots };
   }, [axis, at, from, to, y]);
+  // Bronze cap rail along the top edge of the glass.
+  const capY: [number, number] = [y + 1.13, y + 1.17];
   return (
     <group>
       <Boxes items={panels} material={m.rail} cast={false} />
       <Boxes items={spigots} material={m.bronze} />
+      {axis === "x" ? <Bx x={[from, to]} y={capY} z={[at - 0.025, at + 0.025]} m={m.bronze} /> : <Bx x={[at - 0.025, at + 0.025]} y={capY} z={[from, to]} m={m.bronze} />}
     </group>
   );
 }
 
 /** A slab whose top course runs full size and whose lower course is set back: a crisp shadow line at every edge. */
-function SteppedSlab({ x, z, top, depth = 0.34, course = 0.15, inset = 0.08, m }: { x: [number, number]; z: [number, number]; top: number; depth?: number; course?: number; inset?: number; m: THREE.Material }) {
+function SteppedSlab({ x, z, top, depth = 0.34, course = 0.15, inset = 0.08, m, trim }: { x: [number, number]; z: [number, number]; top: number; depth?: number; course?: number; inset?: number; m: THREE.Material; trim?: LevelMats }) {
   return (
     <group>
       <Bx x={x} y={[top - course, top]} z={z} m={m} />
       <Bx x={[x[0] + inset, x[1] - inset]} y={[top - depth, top - course]} z={[z[0] + inset, z[1]]} m={m} />
+      {trim && (
+        <>
+          {/* Slim bronze fascia on the valley nose, and a drip groove cut under the overhang */}
+          <Bx x={[x[0] - 0.012, x[1] + 0.012]} y={[top - course + 0.035, top - 0.03]} z={[z[0] - 0.014, z[0]]} m={trim.bronze} cast={false} />
+          <Bx x={[x[0] + 0.03, x[1] - 0.03]} y={[top - course - 0.002, top - course + 0.012]} z={[z[0] + 0.028, z[0] + 0.046]} m={trim.void} cast={false} />
+        </>
+      )}
     </group>
   );
 }
@@ -352,8 +377,27 @@ function Basement({ e, h, m }: { e: number; h: number; m: LevelMats }) {
 }
 
 const TERRACE_TIP = -HZ - 8.6;
+/** Floor isolation fade of the wellness level (the mirror pool hands over to fading preset water). */
+const b1Fade = () => liveFade.B1;
 
-function WellnessClub({ e, h, m }: { e: number; h: number; m: LevelMats }) {
+/** Board joints across the B1 teak deck, every 0.145 m. */
+const DECK_JOINTS = Array.from({ length: 29 }, (_, i) => -16.33 + i * 0.145);
+const B1_PINE: TreeSpec[] = [{ x: -12.5, z: -13.0, y: 4.44, h: 4.2, kind: "chir" }];
+
+/** A teak sun lounger with a linen pad and raised back, its head toward the glass (+z). */
+function Lounger({ x, y, z, m }: { x: number; y: number; z: number; m: LevelMats }) {
+  return (
+    <group position={[x, y, z]}>
+      {[-0.3, 0.3].flatMap((lx) => [-0.85, 0.85].map((lz) => <Bx key={`${lx}${lz}`} x={[lx - 0.03, lx + 0.03]} y={[0, 0.12]} z={[lz - 0.03, lz + 0.03]} m={m.bronze} />))}
+      <Bx x={[-0.36, 0.36]} y={[0.12, 0.2]} z={[-0.95, 0.95]} m={m.deck} />
+      <RBx x={[-0.33, 0.33]} y={[0.2, 0.29]} z={[-0.92, 0.36]} m={m.cushion} r={0.035} />
+      <mesh position={[0, 0.5, 0.66]} rotation-x={-0.62} geometry={metricRoundedBox(0.66, 0.08, 0.74, 0.035)} material={m.cushion} castShadow receiveShadow />
+      <mesh position={[0, 0.44, 0.7]} rotation-x={-0.62} geometry={metricBox(0.72, 0.04, 0.78)} material={m.deck} castShadow receiveShadow />
+    </group>
+  );
+}
+
+function WellnessClub({ e, h, m, still, poolMirror }: { e: number; h: number; m: LevelMats; still: boolean; poolMirror: boolean }) {
   const gh = h - 0.38;
   const glassLine = -HZ + 1.2;
   return (
@@ -364,20 +408,44 @@ function WellnessClub({ e, h, m }: { e: number; h: number; m: LevelMats }) {
       <Glazed axis="x" at={glassLine} from={-15.3} to={HX - 0.3} y={e} h={gh} depth={9.4} inward={1} m={m} />
       <Glazed axis="z" at={HX - 0.3} from={glassLine} to={0.8} y={e} h={gh} depth={2.2} inward={-1} m={m} />
       <Bx x={[-HX, -15.3]} y={[e, e + h - 0.34]} z={[glassLine, 0.8]} m={m.stone} />
-      <Fins points={FINS.spaWest} y={e} h={h - 0.34} w={0.42} d={0.08} material={m.cedar} />
+      <Fins points={FINS.spaWest} y={e} h={h - 0.34} w={0.42} d={0.08} material={m.cedar} yaw={LOUVRE} />
 
       {/* Hydrotherapy infinity terrace: a limestone tongue cantilevered out over the drop */}
       <Bx x={[-14, 14]} y={[e - 0.75, e]} z={[TERRACE_TIP, glassLine]} m={m.stone} />
       <Bx x={[-13.6, 13.6]} y={[e - 1.05, e - 0.75]} z={[TERRACE_TIP + 0.6, -HZ]} m={m.stone} />
-      <ReflectionPool width={26} depth={5} position={[0, e + 0.03, TERRACE_TIP + 2.65]} coping={0} variant="B1" />
+      <ReflectionPool width={26} depth={5} position={[0, e + 0.03, TERRACE_TIP + 2.65]} coping={0} variant="B1" fadeOf={b1Fade} mirror={poolMirror} />
       {/* Catch trough under the vanishing edge */}
       <Bx x={[-13.4, 13.4]} y={[e - 0.55, e - 0.1]} z={[TERRACE_TIP - 0.35, TERRACE_TIP]} m={m.stone} />
+      {/* Weir: the water sheet spilling over the vanishing edge into the trough */}
+      <mesh position={[0, e - 0.24, TERRACE_TIP - 0.012]} rotation-y={Math.PI} geometry={metricPlane(26, 0.54)} material={m.water} userData={NO_CAST} />
+      {/* Teak deck between the pool and the spa glass, its boards picked out by joints */}
+      <Bx x={[-13.8, 13.8]} y={[e, e + 0.04]} z={[-16.4, glassLine - 0.15]} m={m.deck} cast={false} />
+      <Boxes items={DECK_JOINTS.map((z) => ({ p: [0, e + 0.0405, z] as [number, number, number], s: [27.6, 0.002, 0.008] as [number, number, number] }))} material={m.void} cast={false} />
+      {/* Entry step and grab rail at the east end of the pool */}
+      <Bx x={[12.2, 13.0]} y={[e - 0.2, e + 0.05]} z={[-18.8, -16.45]} m={m.paving} />
+      <Cyl at={[12.45, -18.5]} y={[e + 0.05, e + 0.95]} r={0.022} m={m.bronze} segments={10} />
+      <Cyl at={[12.45, -16.75]} y={[e + 0.05, e + 0.95]} r={0.022} m={m.bronze} segments={10} />
+      <Rod from={[12.45, -18.5]} to={[12.45, -16.75]} y={e + 0.95} r={0.022} m={m.bronze} />
+      {/* Loungers on the deck, facing the valley */}
       {[-10.5, -6.3, -2.1, 2.1, 6.3, 10.5].map((x) => (
-        <group key={x}>
-          <Bx x={[x - 0.35, x + 0.35]} y={[e, e + 0.3]} z={[-15.9, -14.2]} m={m.cedar} />
-          <Bx x={[x - 0.32, x + 0.32]} y={[e + 0.3, e + 0.38]} z={[-15.85, -14.25]} m={m.deck} />
+        <Lounger key={x} x={x} y={e + 0.04} z={-15.05} m={m} />
+      ))}
+      {/* Colonnade under the F1 deck */}
+      {[-12.3, -4.2, 4.2, 12.3].map((x) => (
+        <Cyl key={x} at={[x, -15.0]} y={[e + 0.04, e + h - 0.34]} r={0.15} m={m.stone} segments={20} />
+      ))}
+      {/* Planters against the glass: a sculptural chir pine to the west, an olive to the east, grasses at their feet */}
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <Bx x={side < 0 ? [-13.6, -11.4] : [11.4, 13.6]} y={[e + 0.04, e + 0.62]} z={[-13.9, -12.1]} m={m.stone} />
+          <Bx x={side < 0 ? [-13.5, -11.5] : [11.5, 13.5]} y={[e + 0.62, e + 0.64]} z={[-13.8, -12.2]} m={m.soil} cast={false} />
+          {side > 0 && <Plant base={[12.5, e + 0.64, -13.0]} h={2.3} w={1.7} kind="olive" variant="B1" />}
+          {[-0.65, 0.05, 0.7].map((dx, i) => (
+            <Plant key={dx} base={[side * 12.5 + dx, e + 0.64, -13.0 + (i % 2 ? 0.55 : -0.5)]} h={0.55} w={0.65} kind="grass" variant="B1" />
+          ))}
         </group>
       ))}
+      <Forest trees={B1_PINE} variant="B1" still={still} />
       <Balustrade axis="z" at={-14 + 0.02} from={TERRACE_TIP} to={glassLine} y={e} m={m} />
       <Balustrade axis="z" at={14 - 0.02} from={TERRACE_TIP} to={glassLine} y={e} m={m} />
       {/* Downlights in the F1 soffit over the spa colonnade */}
@@ -397,7 +465,7 @@ function Residential({ level, m, still }: { level: BuildingLevel; m: LevelMats; 
   return (
     <group>
       {/* Long limestone slab running past both end walls, notched over F1 for the sky garden */}
-      <SteppedSlab x={[-HX - REACH, HX + REACH]} z={[zN, 1.4]} top={e} m={m.stone} />
+      <SteppedSlab x={[-HX - REACH, HX + REACH]} z={[zN, 1.4]} top={e} m={m.stone} trim={m} />
       <Bx x={[-HX, -5.8]} y={[e - 0.34, e]} z={[1.4, HZ]} m={m.stone} />
       <Bx x={[3.2, HX]} y={[e - 0.34, e]} z={[1.4, HZ]} m={m.stone} />
       {level.id === "F1" && <Bx x={[-5.8, 3.2]} y={[e - 0.34, e]} z={[1.4, HZ]} m={m.stone} />}
@@ -416,10 +484,10 @@ function Residential({ level, m, still }: { level: BuildingLevel; m: LevelMats; 
       <Bx x={[-3.2, 0.8]} y={[e, e + h - 0.34]} z={[-HZ, -0.2]} m={m.concrete} />
       <Bx x={[-HX, -16.9]} y={[e, e + h - 0.34]} z={[-11.0, 11.6]} m={m.stone} />
       <Bx x={[16.9, HX]} y={[e, e + h - 0.34]} z={[-10.8, 11.0]} m={m.stone} />
-      <Fins points={FINS.resWest} y={e} h={h - 0.34} w={0.42} d={0.08} material={m.cedar} />
-      <Fins points={FINS.resEast} y={e} h={h - 0.34} w={0.42} d={0.08} material={m.cedar} />
-      <Fins points={FINS.resNorthA} y={e} h={gh} w={0.08} d={0.42} material={m.cedar} />
-      <Fins points={FINS.resNorthB} y={e} h={gh} w={0.08} d={0.42} material={m.cedar} />
+      <Fins points={FINS.resWest} y={e} h={h - 0.34} w={0.42} d={0.08} material={m.cedar} yaw={LOUVRE} />
+      <Fins points={FINS.resEast} y={e} h={h - 0.34} w={0.42} d={0.08} material={m.cedar} yaw={-LOUVRE} />
+      <Fins points={FINS.resNorthA} y={e} h={gh} w={0.08} d={0.42} material={m.cedar} yaw={LOUVRE} />
+      <Fins points={FINS.resNorthB} y={e} h={gh} w={0.08} d={0.42} material={m.cedar} yaw={-LOUVRE} />
 
       {/* Deep deck: frameless glass along the edge and round both slab ends */}
       <Balustrade axis="x" at={zN + 0.03} from={-HX - REACH} to={HX + REACH} y={e} m={m} />
@@ -430,7 +498,7 @@ function Residential({ level, m, still }: { level: BuildingLevel; m: LevelMats; 
       {deep && (
         <>
           <Bx x={[-HX + 0.4, HX - 0.4]} y={[e, e + 0.42]} z={[zN + 0.15, zN + 0.75]} m={m.cedar} />
-          <Bx x={[-HX + 0.46, HX - 0.46]} y={[e + 0.42, e + 0.5]} z={[zN + 0.21, zN + 0.69]} m={m.planting} cast={false} />
+          <Bx x={[-HX + 0.46, HX - 0.46]} y={[e + 0.42, e + 0.5]} z={[zN + 0.21, zN + 0.69]} m={m.soil} cast={false} />
           <Forest trees={shrubs} variant={level.id} still={still} />
         </>
       )}
@@ -464,6 +532,14 @@ function SkyGarden({ e, m, still }: { e: number; m: LevelMats; still: boolean })
 
 const VILLAS = [-HX, 0.2];
 
+/** Slat screen round the rooftop plant enclosure (centre 0, z −5.6 … −0.9). */
+const SCREEN = {
+  north: along(-3.7, 3.7, 0.16, -5.65, "x"),
+  south: along(-3.7, 3.7, 0.16, -0.85, "x"),
+  west: along(-5.5, -1.0, 0.16, -3.75, "z"),
+  east: along(-5.5, -1.0, 0.16, 3.75, "z"),
+};
+
 /** F5 deck edge: the wrap-around decks run out past the plate on three sides. */
 const VILLA_DECK = { north: -HZ - 2.4, side: HX + 1.4 };
 
@@ -489,7 +565,7 @@ function SkyVillaLower({ e, m, still }: { e: number; m: LevelMats; still: boolea
   }, [e]);
   return (
     <group>
-      <SteppedSlab x={[-VILLA_DECK.side, VILLA_DECK.side]} z={[VILLA_DECK.north, 1.6]} top={e} m={m.stone} />
+      <SteppedSlab x={[-VILLA_DECK.side, VILLA_DECK.side]} z={[VILLA_DECK.north, 1.6]} top={e} m={m.stone} trim={m} />
       <Bx x={[-HX, HX]} y={[e - 0.34, e]} z={[1.6, HZ]} m={m.stone} />
       <Balustrade axis="x" at={VILLA_DECK.north + 0.03} from={-VILLA_DECK.side} to={VILLA_DECK.side} y={e} m={m} />
       <Balustrade axis="z" at={-VILLA_DECK.side + 0.02} from={VILLA_DECK.north} to={1.6} y={e} m={m} />
@@ -503,15 +579,15 @@ function SkyVillaLower({ e, m, still }: { e: number; m: LevelMats; still: boolea
           <Bx x={[ox + 8, ox + 17]} y={[e, e + 3.6]} z={[-4.6, 1]} m={m.stone} />
           <Bx x={[ox, ox + 8]} y={[e, e + 3.6]} z={[-2.6, 1]} m={m.stone} />
           <Bx x={[ox + 11, ox + 16.5]} y={[e, e + 0.47]} z={[-11.0, -10.4]} m={m.cedar} />
-          <Bx x={[ox + 11.06, ox + 16.44]} y={[e + 0.47, e + 0.55]} z={[-10.94, -10.46]} m={m.planting} cast={false} />
+          <Bx x={[ox + 11.06, ox + 16.44]} y={[e + 0.47, e + 0.55]} z={[-10.94, -10.46]} m={m.soil} cast={false} />
         </group>
       ))}
       {/* Outer walls, party fin and cedar louvres */}
       <Bx x={[-HX, -HX + 0.3]} y={[e, e + 3.6]} z={[-10, 1]} m={m.stone} />
       <Bx x={[HX - 0.3, HX]} y={[e, e + 3.6]} z={[-10, 1]} m={m.stone} />
       <Bx x={[-0.2, 0.2]} y={[e, e + 3.6]} z={[-HZ, 1]} m={m.stone} />
-      <Fins points={FINS.villaWest} y={e} h={3.6} w={0.42} d={0.08} material={m.cedar} />
-      <Fins points={FINS.villaEast} y={e} h={3.6} w={0.42} d={0.08} material={m.cedar} />
+      <Fins points={FINS.villaWest} y={e} h={3.6} w={0.42} d={0.08} material={m.cedar} yaw={LOUVRE} />
+      <Fins points={FINS.villaEast} y={e} h={3.6} w={0.42} d={0.08} material={m.cedar} yaw={-LOUVRE} />
 
       {/* Roof garden behind the villas with a cedar pergola */}
       <Bx x={[-16.8, 16.8]} y={[e, e + 0.45]} z={[1.6, 12.6]} m={m.planting} />
@@ -547,17 +623,34 @@ function SkyVillaUpper({ e, m }: { e: number; m: LevelMats }) {
           {/* Cedar fascia above the six-metre glass of the pavilion */}
           <Bx x={[ox, ox + 8]} y={[e + 2.4, roofY]} z={[-10.12, -9.92]} m={m.cedar} />
           {/* Deep limestone roof floating over the wrap-around deck, its soffit set with downlights */}
-          <SteppedSlab x={[west(ox), east(ox)]} z={[-16.2, 1.6]} top={roofY + 0.42} depth={0.42} course={0.26} inset={0.1} m={m.stone} />
+          <SteppedSlab x={[west(ox), east(ox)]} z={[-16.2, 1.6]} top={roofY + 0.42} depth={0.42} course={0.26} inset={0.1} m={m.stone} trim={m} />
           <Bx x={[west(ox), east(ox)]} y={[roofY - 0.04, roofY + 0.46]} z={[-16.3, -16.1]} m={m.cedar} />
           <Downlights y={roofY} z={-14.6} from={west(ox) + 1.2} to={east(ox) - 1.2} m={m} />
           <Downlights y={e - 0.3} z={-11.5} from={ox + 6.8} to={ox + 16.2} m={m} />
+          {/* Bronze coping round the roof edge, and two flush rooflights over the loft */}
+          <Bx x={[west(ox), east(ox)]} y={[roofY + 0.42, roofY + 0.46]} z={[1.45, 1.6]} m={m.bronze} />
+          <Bx x={[west(ox), west(ox) + 0.15]} y={[roofY + 0.42, roofY + 0.46]} z={[-16.2, 1.6]} m={m.bronze} />
+          <Bx x={[east(ox) - 0.15, east(ox)]} y={[roofY + 0.42, roofY + 0.46]} z={[-16.2, 1.6]} m={m.bronze} />
+          {[ox + 5, ox + 11.5].map((x) => (
+            <group key={x}>
+              <Bx x={[x - 1.25, x + 1.25]} y={[roofY + 0.42, roofY + 0.56]} z={[-6.4, -3.4]} m={m.bronze} />
+              <Bx x={[x - 1.17, x + 1.17]} y={[roofY + 0.56, roofY + 0.58]} z={[-6.32, -3.48]} m={m.glass} cast={false} />
+            </group>
+          ))}
         </group>
       ))}
+      {/* Plant (heat pumps, ventilation) behind a cedar slat screen, set back from every edge */}
+      <Bx x={[-3.6, 3.6]} y={[e + 3.62, e + 5.0]} z={[-5.5, -1.0]} m={m.void} cast={false} />
+      <Fins points={SCREEN.north} y={e + 3.62} h={1.55} w={0.05} d={0.12} material={m.cedar} />
+      <Fins points={SCREEN.south} y={e + 3.62} h={1.55} w={0.05} d={0.12} material={m.cedar} />
+      <Fins points={SCREEN.west} y={e + 3.62} h={1.55} w={0.12} d={0.05} material={m.cedar} />
+      <Fins points={SCREEN.east} y={e + 3.62} h={1.55} w={0.12} d={0.05} material={m.cedar} />
+      <Bx x={[-3.8, 3.8]} y={[e + 5.17, e + 5.22]} z={[-5.7, -0.8]} m={m.bronze} />
       <Bx x={[-HX, -HX + 0.3]} y={[e, roofY]} z={[-10, 1]} m={m.stone} />
       <Bx x={[HX - 0.3, HX]} y={[e, roofY]} z={[-10, 1]} m={m.stone} />
       <Bx x={[-0.2, 0.2]} y={[e, roofY + 0.4]} z={[-HZ, 1]} m={m.stone} />
-      <Fins points={FINS.villaWest} y={e} h={3.2} w={0.42} d={0.08} material={m.cedar} />
-      <Fins points={FINS.villaEast} y={e} h={3.2} w={0.42} d={0.08} material={m.cedar} />
+      <Fins points={FINS.villaWest} y={e} h={3.2} w={0.42} d={0.08} material={m.cedar} yaw={LOUVRE} />
+      <Fins points={FINS.villaEast} y={e} h={3.2} w={0.42} d={0.08} material={m.cedar} yaw={-LOUVRE} />
     </group>
   );
 }
@@ -594,13 +687,13 @@ function Outline({ level, m }: { level: BuildingLevel; m: LevelMats }) {
 
 /* ------------------------------------------------------------------ */
 
-function LevelBody({ level, m, still }: { level: BuildingLevel; m: LevelMats; still: boolean }) {
+function LevelBody({ level, m, still, poolMirror }: { level: BuildingLevel; m: LevelMats; still: boolean; poolMirror: boolean }) {
   const e = level.elevationM;
   switch (level.use) {
     case "basement":
       return <Basement e={e} h={level.floorToFloorM} m={m} />;
     case "wellness":
-      return <WellnessClub e={e} h={level.floorToFloorM} m={m} />;
+      return <WellnessClub e={e} h={level.floorToFloorM} m={m} still={still} poolMirror={poolMirror} />;
     case "residential":
       return (
         <>
@@ -626,7 +719,17 @@ interface LiveLevel {
   shadows: boolean;
 }
 
-export function Building({ focus, reducedMotion }: { focus: LevelId | null; reducedMotion: boolean }) {
+interface BuildingProps {
+  focus: LevelId | null;
+  reducedMotion: boolean;
+  /** Render only these levels (the tours show the building below the villa). Default: all. */
+  only?: readonly LevelId[];
+  /** Planar reflection on the B1 pool. Off where the pool is a distant detail (tours). */
+  poolMirror?: boolean;
+}
+
+export function Building({ focus, reducedMotion, only, poolMirror = true }: BuildingProps) {
+  const levels = only ? building.levels.filter((l) => only.includes(l.id)) : building.levels;
   const groups = useRef<Partial<Record<LevelId, THREE.Group | null>>>({});
   const live = useRef<Record<string, LiveLevel>>(Object.fromEntries(building.levels.map((l) => [l.id, { lift: 0, fade: 1, ring: 0, shadows: true }])));
 
@@ -637,7 +740,7 @@ export function Building({ focus, reducedMotion }: { focus: LevelId | null; redu
     const dusk = duskOf(liveMood);
     const night = dusk * liveMood.glow;
     const daylight = (0.16 + 0.3 * liveMood.ambientIntensity) * (1 - 0.75 * dusk);
-    for (const level of building.levels) {
+    for (const level of levels) {
       const s = live.current[level.id];
       const target = isolationTarget(zone, focus, level);
       s.lift += (target.lift - s.lift) * k;
@@ -660,10 +763,10 @@ export function Building({ focus, reducedMotion }: { focus: LevelId | null; redu
       }
       // Cached per level; fetched here (not captured from render) so mutation stays local.
       const m = levelMats(level.id);
-      for (const material of [m.stone, m.cedar, m.concrete, m.glass, m.rail, m.bronze, m.deck, m.water, m.interior, m.downlight, m.planting, m.void]) fadeMaterial(material, s.fade);
+      for (const material of [m.stone, m.cedar, m.concrete, m.glass, m.rail, m.bronze, m.deck, m.paving, m.water, m.interior, m.downlight, m.planting, m.void, m.soil, m.cushion]) fadeMaterial(material, s.fade);
       if (GARDEN_LEVELS.has(level.id)) {
         const veg = vegetationMaterials(level.id);
-        for (const material of [veg.core.needles, veg.core.leaves, veg.cards.needles, veg.cards.leaves]) fadeMaterial(material, s.fade);
+        for (const material of [veg.core.needles, veg.core.leaves, veg.cards.needles, veg.cards.leaves, veg.bark]) fadeMaterial(material, s.fade);
       }
       const u = m.interior.uniforms as InteriorUniforms;
       u.uOpacity.value = m.interior.opacity;
@@ -679,14 +782,14 @@ export function Building({ focus, reducedMotion }: { focus: LevelId | null; redu
 
   return (
     <group>
-      {building.levels.map((level) => (
+      {levels.map((level) => (
         <group
           key={level.id}
           ref={(g) => {
             groups.current[level.id] = g;
           }}
         >
-          <LevelBody level={level} m={levelMats(level.id)} still={reducedMotion} />
+          <LevelBody level={level} m={levelMats(level.id)} still={reducedMotion} poolMirror={poolMirror} />
           <Outline level={level} m={levelMats(level.id)} />
         </group>
       ))}

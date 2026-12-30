@@ -19,6 +19,8 @@ import { valleyPanorama } from "@/lib/assets";
 import { cachedGeometry } from "./geometry";
 import { liveMoodFor } from "./mood";
 import { useMoodScope } from "./mood-context";
+import { postState } from "./post-state";
+import { liveWeather } from "./weather-state";
 
 /** Cylinder radius (inside the 1,300 m outer ridge ring would hide it, so it sits just beyond). */
 export const PANORAMA_RADIUS = 1380;
@@ -72,18 +74,38 @@ uniform vec3 uGrade;
 uniform vec3 uHaze;
 uniform float uHazeAmount;
 uniform float uKeyed;
+uniform float uTime;
+uniform float uMist;
+uniform float uLinear;
 varying vec2 vUv;
+float pHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float pNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(pHash(i), pHash(i + vec2(1.0, 0.0)), u.x), mix(pHash(i + vec2(0.0, 1.0)), pHash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
 void main() {
   // Seen from inside the cylinder, so u runs east to west: flip it to read left to right.
   vec2 uv = vec2(1.0 - vUv.x, vUv.y);
   vec4 tex = texture2D(uMap, uv);
-  float alpha = mix(1.0 - smoothstep(0.66, 0.72, uv.y), tex.a, uKeyed);
-  // Feather the ends of the arc into the procedural ridges.
-  alpha *= smoothstep(0.0, 0.08, uv.x) * smoothstep(1.0, 0.92, uv.x);
+  // A soft key: the per-column mask's ragged edge (and its stray right-hand columns) dissolve.
+  float keyed = smoothstep(0.3, 0.85, tex.a);
+  float alpha = mix(1.0 - smoothstep(0.66, 0.72, uv.y), keyed, uKeyed);
+  // Feather the ends of the arc into the procedural ridges; the east end, where the mask
+  // frays and the near rooftops sit, goes earlier.
+  alpha *= smoothstep(0.0, 0.1, uv.x) * smoothstep(0.88, 0.76, uv.x);
   vec3 col = tex.rgb * uGrade;
   // Aerial perspective: the far snows and the valley floor both sit deeper in the haze.
   float haze = uHazeAmount * (0.8 + 0.35 * smoothstep(0.6, 0.78, uv.y) + 0.35 * (1.0 - smoothstep(0.0, 0.35, uv.y)));
-  col = mix(col, uHaze, clamp(haze, 0.0, 0.85));
+  // Drifting cloud banks pooled in the valleys below the snows.
+  float bank = pNoise(vec2(uv.x * 14.0 + uTime * 0.004, uv.y * 5.0)) * 0.6 + pNoise(vec2(uv.x * 37.0 - uTime * 0.006, uv.y * 11.0)) * 0.4;
+  float band = smoothstep(0.38, 0.5, uv.y) * (1.0 - smoothstep(0.56, 0.66, uv.y));
+  haze += uMist * band * smoothstep(0.35, 0.75, bank) * 0.9;
+  // Fade the photographed foreground (rooftops, the near tree) into the valley haze.
+  haze += (1.0 - smoothstep(0.0, 0.3, uv.y)) * 0.35;
+  col = mix(col, uHaze, clamp(haze, 0.0, 0.92));
+  // Under the post pipeline the frame is tone-mapped once at the end: lift to match.
+  col *= mix(1.0, 1.32, uLinear);
   gl_FragColor = vec4(col, alpha);
   #include <colorspace_fragment>
 }`;
@@ -120,7 +142,10 @@ export function ValleyPanorama() {
     grade.setRGB(Math.min(grade.r, 1), Math.min(grade.g, 1), Math.min(grade.b, 1));
     (u.uGrade.value as THREE.Color).copy(grade);
     (u.uHaze.value as THREE.Color).copy(m.fogColor).lerp(m.horizon, 0.5);
-    u.uHazeAmount.value = THREE.MathUtils.clamp(m.fogDensity * 28, 0.1, 0.55);
+    u.uHazeAmount.value = THREE.MathUtils.clamp(m.fogDensity * 28 + liveWeather.rain * 0.25 + liveWeather.mist * 0.15, 0.1, 0.75);
+    u.uMist.value = THREE.MathUtils.clamp(m.fogDensity * 40 + liveWeather.mist * 0.6, 0.15, 1);
+    u.uTime.value = liveWeather.time;
+    u.uLinear.value = postState.active ? 1 : 0;
   });
 
   if (!pano) return null;
@@ -141,6 +166,9 @@ export function ValleyPanorama() {
           uHaze: { value: new THREE.Color() },
           uHazeAmount: { value: 0.2 },
           uKeyed: { value: pano.keyed ? 1 : 0 },
+          uTime: { value: 0 },
+          uMist: { value: 0.3 },
+          uLinear: { value: 0 },
         }}
       />
     </mesh>

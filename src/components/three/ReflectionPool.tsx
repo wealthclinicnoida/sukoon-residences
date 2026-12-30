@@ -1,10 +1,15 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { metricPlane } from "./geometry";
 import { customMaterial, presetMaterial } from "./materials";
+import { duskOf, liveMoodFor } from "./mood";
+import { useMoodScope } from "./mood-context";
+import { invalidateReflection } from "./frame-cache";
+import { createReflectiveWater, reflectionSize, type ReflectiveSurface } from "./reflective-water";
+import { liveWeather } from "./weather-state";
 
 interface ReflectionPoolProps {
   width: number;
@@ -13,6 +18,10 @@ interface ReflectionPoolProps {
   /** Edge coping width in metres (0 for an infinity edge). */
   coping?: number;
   variant?: string;
+  /** Live opacity of the owning level (floor isolation); below 0.6 the mirror hands over to the fading preset water. */
+  fadeOf?: () => number;
+  /** Planar reflection (default). False: the clear-coated preset water only. */
+  mirror?: boolean;
 }
 
 /** Second ripple layers, cloned per material from its water normal map; freed with the GPU caches. */
@@ -23,22 +32,71 @@ export function disposePoolRipples(): void {
   ripples.clear();
 }
 
+const BASIN = new THREE.Color("#0d3135");
+const lit = new THREE.Color();
+
 /**
- * Still water: a clear-coated surface reflecting the environment. Two ripple layers
- * cross it at different scales and speeds (the base normal map, and a broader copy on
- * the clear coat drifting the other way), so the reflections shimmer rather than slide.
- * The basin is a pale honed stone, so the water reads deep teal rather than black.
+ * Still water. The surface is a planar mirror (reflective-water.ts): the scene seen in
+ * it through travelling capillary wavelets, with raindrop rings in the rain, blended
+ * over the lit teal basin by Fresnel, a sharp sun glint for the bloom, and the pool
+ * lights coming up at dusk. If the reflector cannot be built, or while the owning
+ * level is faded by floor isolation, the clear-coated preset water (two drifting
+ * ripple layers over the environment map) stands in.
  */
-export function ReflectionPool({ width, depth, position, coping = 0.35, variant = "base" }: ReflectionPoolProps) {
+export function ReflectionPool({ width, depth, position, coping = 0.35, variant = "base", fadeOf, mirror = true }: ReflectionPoolProps) {
   const water = presetMaterial("pool-water", variant);
   const basin = customMaterial("pool-basin", () => new THREE.MeshStandardMaterial({ color: "#3E6467", roughness: 0.85 }));
   const stone = presetMaterial("facade-limestone", variant);
   const surface = useRef<THREE.Mesh>(null);
+  const scope = useMoodScope();
+  const plane = metricPlane(width, depth);
+
+  const reflective = useMemo<ReflectiveSurface | null>(() => {
+    if (!mirror) return null;
+    try {
+      return createReflectiveWater(plane, { fog: true });
+    } catch {
+      return null;
+    }
+  }, [mirror, plane]);
+
+  useEffect(() => () => reflective?.dispose(), [reflective]);
 
   useFrame(({ clock }) => {
-    const material = surface.current?.material as THREE.MeshPhysicalMaterial | undefined;
-    if (!material) return;
     const t = clock.elapsedTime;
+    const fade = fadeOf ? fadeOf() : 1;
+    const useMirror = !!reflective && fade > 0.6;
+    if (reflective) {
+      reflective.mesh.visible = useMirror;
+      // The stage's PerformanceMonitor may lower the tier: the mirror drops to 512.
+      const target = reflective.mesh.getRenderTarget();
+      const want = reflectionSize();
+      if (target.width !== want) {
+        target.setSize(want, want);
+        invalidateReflection(reflective.mesh);
+      }
+      if (useMirror) {
+        const live = liveMoodFor(scope);
+        const dusk = duskOf(live);
+        const u = reflective.uniforms;
+        u.uTime.value = liveWeather.time;
+        u.uRain.value = liveWeather.rain;
+        u.uWave.value = 1 + liveWeather.gust * 0.6 + liveWeather.rain * 0.8;
+        lit.copy(live.ambientColor).multiplyScalar(0.25 + live.ambientIntensity * 0.55);
+        lit.r += live.sunColor.r * live.sunIntensity * Math.max(0, live.sunDir.y) * 0.18;
+        lit.g += live.sunColor.g * live.sunIntensity * Math.max(0, live.sunDir.y) * 0.18;
+        lit.b += live.sunColor.b * live.sunIntensity * Math.max(0, live.sunDir.y) * 0.18;
+        (u.uBody.value as THREE.Color).copy(BASIN).multiply(lit);
+        (u.uSunDir.value as THREE.Vector3).copy(live.sunDir);
+        (u.uSunColor.value as THREE.Color).copy(live.sunColor).multiplyScalar(live.sunIntensity * (1 - 0.85 * liveWeather.rain));
+        u.uGlow.value = dusk * 0.28;
+      }
+    }
+    const fallback = surface.current;
+    if (!fallback) return;
+    fallback.visible = !useMirror;
+    if (useMirror) return;
+    const material = fallback.material as THREE.MeshPhysicalMaterial;
     const base = material.normalMap;
     if (base && material.clearcoatNormalMap?.source !== base.source) {
       const ripple = base.clone();
@@ -54,8 +112,9 @@ export function ReflectionPool({ width, depth, position, coping = 0.35, variant 
 
   return (
     <group position={position}>
-      <mesh rotation-x={-Math.PI / 2} position-y={-0.32} geometry={metricPlane(width, depth)} material={basin} />
-      <mesh ref={surface} rotation-x={-Math.PI / 2} geometry={metricPlane(width, depth)} material={water} receiveShadow />
+      <mesh rotation-x={-Math.PI / 2} position-y={-0.32} geometry={plane} material={basin} />
+      <mesh ref={surface} rotation-x={-Math.PI / 2} geometry={plane} material={water} receiveShadow visible={!reflective} />
+      {reflective && <primitive object={reflective.mesh} rotation-x={-Math.PI / 2} position-y={0.002} />}
       {coping > 0 && (
         <>
           {[-1, 1].map((s) => (

@@ -14,6 +14,10 @@ import { MoodRig } from "@/components/three/MoodRig";
 import { ProceduralEnvironment } from "@/components/three/ProceduralEnvironment";
 import { SkyDome } from "@/components/three/SkyDome";
 import { SceneHtml } from "@/components/three/SceneHtml";
+import { PostEffects } from "@/components/three/PostEffects";
+import { RainEffect } from "@/components/three/RainEffect";
+import { ValleyContext } from "@/components/three/ValleyContext";
+import { WeatherRig } from "@/components/three/WeatherRig";
 import { useExploreStore } from "../explore-store";
 import { Building } from "./Building";
 import { levelAtHeight, liveFade, liveLift } from "./isolation";
@@ -215,17 +219,26 @@ function Hotspots() {
 
 /* ------------------------------------------------------------------ */
 
+/** The covered volume (under the slabs and roofs) where no rain falls. */
+const RAIN_EXCLUDE = { min: [-19.6, -4, -17.4] as [number, number, number], max: [19.6, 31.8, 13.4] as [number, number, number] };
+const ATMOSPHERE = { base: VALLEY_FLOOR, densityScale: 0.85, falloff: 0.055, decks: [10, 34] as [number, number], skyFog: 0.3 };
+
 export function ExteriorScene({ mood, focus, reducedMotion }: { mood: LightingMood; focus: LevelId | null; reducedMotion: boolean }) {
+  const weather = useExploreStore((s) => s.weather);
   return (
     <>
+      <WeatherRig weather={weather} still={reducedMotion} />
       <MoodRig mood={mood} fogScale={0.35} shadowCentre={[0, 12, -6]} shadowExtent={48} />
       <SkyDome />
-      <HimalayanRidges floor={VALLEY_FLOOR} mistInner={90} />
+      <HimalayanRidges floor={VALLEY_FLOOR} mistInner={90} inner={false} outer={false} mist={false} />
+      <ValleyContext />
       <ProceduralEnvironment mood={mood} />
       <Building focus={focus} reducedMotion={reducedMotion} />
       <Landscape still={reducedMotion} />
+      <RainEffect exclude={RAIN_EXCLUDE} />
       <Hotspots />
       <CameraRig focus={focus} reducedMotion={reducedMotion} />
+      <PostEffects moodId={mood.id} atmosphere={ATMOSPHERE} />
     </>
   );
 }

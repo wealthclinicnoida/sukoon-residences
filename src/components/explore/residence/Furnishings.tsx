@@ -11,7 +11,7 @@
  */
 import { AlcoveFixtures, BEDSIDE_Z, DiningFixtures, LivingFixtures, MasterFixtures } from "./Fixtures";
 import type { FurnishingConfig } from "./overrides";
-import { Bx, Cyl, Foliage, RBx, Rod, mirror, terracotta } from "./parts";
+import { Bx, Cyl, Foliage, RBx, ReflectiveMirror, Rod, terracotta } from "./parts";
 import { AlcoveVariant, DiningVariant, LivingVariant, MasterVariant } from "./Variants";
 
 /* ------------------------------------------------------------------ */
@@ -200,7 +200,8 @@ function SpaBath() {
 
       {/* Floating vanity and mirror */}
       <Bx x={[13.7, 14.25]} y={[0.72, 0.88]} z={[8.2, 9.6]} m="stone-travertine-block" />
-      <Bx x={[13.67, 13.69]} y={[1.1, 2.0]} z={[8.3, 9.5]} m={mirror()} cast={false} />
+      <Bx x={[13.655, 13.685]} y={[1.08, 2.02]} z={[8.28, 9.52]} m="metal-matte-bronze" cast={false} />
+      <ReflectiveMirror at={[13.688, 1.55, 8.9]} w={1.2} h={0.9} facing="+x" />
       <Cyl at={[13.78, 8.9]} y={[0.88, 1.12]} r={0.014} m="metal-brushed-brass" />
 
       <Cyl at={[16.4, 8.4]} y={[0, 0.45]} r={0.18} m="wood-ash" />

@@ -81,6 +81,36 @@ Real-time PBR textures and HDR environments for the `/explore` and `/studio` 3D 
 
 Total on disk: 6,200,216 bytes in 20 files: 3,389,152 bytes of textures (18 files) and 2,811,064 bytes of HDRIs (2 files).
 
+## 3D environment overhaul (CC0)
+
+More Poly Haven assets under **CC0 1.0** for the site, the planting, the interiors and the skies. They serve `/explore`, `/studio` and the homepage massing model. They were fetched in the same way as above: every file came from the Poly Haven API's own download links and was checked against the API's published MD5 and byte size before use. The source MD5 listed is the one the API published for the file that was downloaded. Everything is stored under `public/assets/3d/`, with no hotlinking.
+
+**Changes made:**
+- **Textures:** re-encoded from the 1K JPEG maps to WebP (diffuse and roughness at quality 82, OpenGL normals at quality 90). `rough_linen` diffuse is desaturated to a neutral grey, so each linen preset tints it.
+- **HDRIs:** unmodified 1K Radiance files.
+- **Fern 02:** the glTF was reduced to one mesh with an alpha-masked material (alphaCutoff 0.5). Its diffuse and alpha maps were merged into one RGBA WebP, and the ARM map was dropped.
+
+| Asset | Files (`public/assets/3d/`) | Bytes on disk | Source MD5 (API) | Used for | Author(s) | Source page |
+|---|---|---|---|---|---|---|
+| Pine Bark | `textures/pine_bark_{diff,nor_gl,rough}_1k.webp` | 136,874 / 396,258 / 30,836 | 7bb38ccc / 7b971070 / f5ba950e | Chir, deodar and oak trunks | Dimitrios Savva | https://polyhaven.com/a/pine_bark |
+| Mossy Rock | `textures/mossy_rock_{diff,nor_gl,rough}_1k.webp` | 301,684 / 294,156 / 164,424 | a57fbbf5 / 59370f9b / 7eadb388 | Boulders, outcrops, terrain ledges | Rob Tuytel | https://polyhaven.com/a/mossy_rock |
+| Forest Leaves 04 | `textures/forest_leaves_04_{diff,nor_gl,rough}_1k.webp` | 350,262 / 594,114 / 227,246 | 4ab1368d / ca21a728 / 60a2f746 | Needle and leaf litter on the terrain | Rob Tuytel | https://polyhaven.com/a/forest_leaves_04 |
+| Leaf Scattered Gravel | `textures/leaf_scattered_gravel_{diff,nor_gl,rough}_1k.webp` | 218,274 / 518,694 / 85,724 | 942caa00 / 2cc3369a / 785d5ce2 | Gravel mulch in the terrace planters | Dimitrios Savva | https://polyhaven.com/a/leaf_scattered_gravel |
+| Slate Driveway | `textures/slate_driveway_{diff,nor_gl,rough}_1k.webp` | 130,838 / 242,670 / 122,934 | a379a25c / 80c5de2d / ae29a7a2 | Motor court and drive setts | Dimitrios Savva | https://polyhaven.com/a/slate_driveway |
+| White Plaster 02 | `textures/white_plaster_02_{diff,nor_gl,rough}_1k.webp` | 195,608 / 201,236 / 34,340 | 7b10c268 / 55fc0320 / 8b28f263 | Limewash, sage plaster, ceilings | Rob Tuytel | https://polyhaven.com/a/white_plaster_02 |
+| Clay Plaster | `textures/clay_plaster_{diff,nor_gl,rough}_1k.webp` | 6,876 / 163,148 / 9,664 | aab6ac83 / 82e9cc52 / d46fdc82 | Textured clay walls | Amal Kumar | https://polyhaven.com/a/clay_plaster |
+| Rough Linen | `textures/rough_linen_{diff,nor_gl,rough}_1k.webp` | 203,744 / 301,500 / 359,790 | 663db789 / 3350269a / a380b24c | Linen upholstery, cushions | colormass, Rico Cilliers | https://polyhaven.com/a/rough_linen |
+| Teak Veneer | `textures/teak_veneer_{diff,nor_gl,rough}_1k.webp` | 59,316 / 18,674 / 145,088 | 0ca19142 / 7c7d3c36 / bc875070 | Oiled teak pool deck, loungers | Jenelle van Heerden | https://polyhaven.com/a/teak_veneer |
+| Fabric Leather 02 | `textures/fabric_leather_02_{diff,nor_gl,rough}_1k.webp` | 236,924 / 144,002 / 300,498 | 35256026 / 1600b3fe / a1582ea1 | Saddle leather | Rob Tuytel | https://polyhaven.com/a/fabric_leather_02 |
+| Leafy Grass (roughness) | `textures/leafy_grass_rough_1k.webp` | 23,150 | 05f6bb13 | Terrain grass roughness | Charlotte Baglioni | https://polyhaven.com/a/leafy_grass |
+| Rock Face 03 (roughness) | `textures/rock_face_03_rough_1k.webp` | 78,568 | bbb2c7da | Terrain rock roughness | Dario Barresi, Rico Cilliers | https://polyhaven.com/a/rock_face_03 |
+| Forest Ground 04 (roughness) | `textures/forest_ground_04_rough_1k.webp` | 78,084 | b5c7ba5c | Terrain earth roughness | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/forest_ground_04 |
+| Kloofendal 48d Partly Cloudy (Pure Sky) | `hdri/kloofendal_48d_partly_cloudy_puresky_1k.hdr` | 1,435,119 | c6949868 | Image-based light and reflections at high sun | Greg Zaal, Jarod Guest | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
+| Syferfontein 6d Clear (Pure Sky) | `hdri/syferfontein_6d_clear_puresky_1k.hdr` | 1,129,809 | 908b7b02 | Image-based light at dawn and golden hour | Greg Zaal, Jarod Guest | https://polyhaven.com/a/syferfontein_6d_clear_puresky |
+| Fern 02 | `models/fern_02/{fern_02.gltf, fern_02.bin, fern_02_diff_alpha_1k.webp, fern_02_nor_gl_1k.webp}` | 3,512 / 176,176 / 39,088 / 75,764 | gltf cf276874, bin c061e925, diff 82c18a6c, alpha 1421e5e3, normal 43aed63d | Instanced ferns in the shaded understorey | Rob Tuytel, Rico Cilliers | https://polyhaven.com/a/fern_02 |
+
+Total added on disk: 9,234,666 bytes in 39 files.
+
 ## Photoreal renders (Phase 7)
 
 `public/assets/renders/` is reserved for the agency's own offline renders, registered in [`src/lib/renders.ts`](src/lib/renders.ts). It ships empty. Renders made in-house need no credit line. If a render uses third-party assets (licensed models, HDRIs or textures), log them here before launch.

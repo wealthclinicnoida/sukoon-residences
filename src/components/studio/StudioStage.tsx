@@ -14,16 +14,23 @@
  * unmounted, the frame loop stops, GPU caches are freed, the texture workers are
  * reset and the canvas is dropped; a lost context hands over to the fallback.
  */
-import { OrbitControls, PerformanceMonitor } from "@react-three/drei";
+import { OrbitControls } from "@react-three/drei";
 import { Canvas, createPortal, useFrame, useThree, type RootState } from "@react-three/fiber";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import * as THREE from "three";
 import { getStudioRoom, standardConfig, type CameraPresetId, type DesignConfig } from "@/data/customizer";
 import type { CutawayLevelId, StudioRoomId } from "@/data/ids";
 import { useSanctuaryStore } from "@/store/useSanctuaryStore";
+import { AdaptiveQuality, initialDpr } from "@/components/three/AdaptiveQuality";
+import { prepareFrame, releaseFrameCache } from "@/components/three/frame-cache";
 import { releaseGpuCaches } from "@/components/three/gpu";
 import { HimalayanRidges } from "@/components/three/HimalayanRidges";
 import { MoodRig } from "@/components/three/MoodRig";
+import { createPostPipeline, type PostPipeline } from "@/components/three/post-pipeline";
+import { drivePost } from "@/components/three/PostEffects";
+import { postState, postTier, quality } from "@/components/three/post-state";
+import { WeatherRig } from "@/components/three/WeatherRig";
+import { VALLEY_FLOOR } from "@/lib/site-terrain";
 import { liveMoodFor } from "@/components/three/mood";
 import { MoodScopeContext, useMoodScope } from "@/components/three/mood-context";
 import { ProceduralEnvironment } from "@/components/three/ProceduralEnvironment";
@@ -104,7 +111,7 @@ function StudioWorld({ design }: { design: DesignConfig }) {
     <>
       <MoodRig mood={studioMood(timeOfDay, kelvin)} fogScale={0.35} shadowCentre={[8.5, 3.4, 7]} shadowExtent={16} rate={5} />
       <SkyDome />
-      <HimalayanRidges floor={-38} mistInner={40} />
+      <HimalayanRidges floor={VALLEY_FLOOR - 22.6} mistInner={40} inner={false} outer={false} mist={false} />
       <ProceduralEnvironment mood={studioEnvMood(timeOfDay)} interior />
       {residence}
       <CoveLights room={room} cove={overrides.ceiling?.form === "cove"} />
@@ -123,27 +130,74 @@ function CompareWorld({ design, scene }: { design: DesignConfig; scene: THREE.Sc
   );
 }
 
+/** The studio's outlook atmosphere: the valley fog in the villa frame (villa floor at 0). */
+const STUDIO_ATMOSPHERE = { base: VALLEY_FLOOR - 22.6, densityScale: 0.85, falloff: 0.055, decks: [10, 34] as [number, number], skyFog: 0.3 };
+
 /**
- * Takes over rendering (priority 1). Compare off: one pass. Compare on: the
- * comparison left of the divider, the visitor's design right of it, each with its
- * own exposure.
+ * Takes over rendering (priority 1). Compare off: the shared post pipeline (height
+ * fog and mist in the view, bloom on the lamps, the mood grade). Compare on: two
+ * direct passes, the comparison left of the divider and the visitor's design right of
+ * it, each with its own exposure (the split stays exactly as it was: no post).
  */
-function SplitRenderer({ compareScene, comparing }: { compareScene: THREE.Scene; comparing: boolean }) {
-  useFrame(({ gl, scene, camera, size }) => {
+function SplitRenderer({ compareScene, comparing, moodId }: { compareScene: THREE.Scene; comparing: boolean; moodId: string }) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+  const size = useThree((s) => s.size);
+  const dpr = useThree((s) => s.viewport.dpr);
+  const pipeline = useMemo<PostPipeline | null>(() => {
+    try {
+      const tier = postTier();
+      return createPostPipeline(gl, scene, camera, { atmosphere: true, samples: tier.samples, bloomResolution: tier.bloom });
+    } catch {
+      return null;
+    }
+  }, [gl, scene, camera]);
+  const tierVersion = useRef(quality.version);
+  useLayoutEffect(() => {
+    pipeline?.setSize(size.width, size.height, dpr);
+  }, [pipeline, size.width, size.height, dpr]);
+  useEffect(
+    () => () => {
+      postState.active = false;
+      postState.fog = false;
+      pipeline?.dispose();
+    },
+    [pipeline],
+  );
+  useEffect(() => () => releaseFrameCache(gl), [gl]);
+
+  useFrame(({ gl: renderer, scene: main, camera: cam, size: view }, delta) => {
+    const post = !comparing && !!pipeline;
+    postState.active = post;
+    postState.fog = post;
     if (!comparing) {
-      gl.toneMappingExposure = liveMoodFor("main").exposure;
-      gl.render(scene, camera);
+      const live = liveMoodFor("main");
+      renderer.toneMappingExposure = live.exposure;
+      prepareFrame(renderer, main, cam);
+      if (pipeline) {
+        if (tierVersion.current !== quality.version) {
+          tierVersion.current = quality.version;
+          const tier = postTier();
+          pipeline.setQuality(tier.samples, tier.bloom);
+        }
+        drivePost(pipeline, live, moodId, STUDIO_ATMOSPHERE);
+        pipeline.render(delta);
+      } else renderer.render(main, cam);
       return;
     }
-    const cut = Math.round(size.width * useStudioStore.getState().split);
-    gl.setScissorTest(true);
-    gl.setScissor(0, 0, cut, size.height);
-    gl.toneMappingExposure = liveMoodFor("compare").exposure;
-    gl.render(compareScene, camera);
-    gl.setScissor(cut, 0, size.width - cut, size.height);
-    gl.toneMappingExposure = liveMoodFor("main").exposure;
-    gl.render(scene, camera);
-    gl.setScissorTest(false);
+    // Compare: the fast direct path, two scissored renders, each with its own cached shadows.
+    const cut = Math.round(view.width * useStudioStore.getState().split);
+    renderer.setScissorTest(true);
+    renderer.setScissor(0, 0, cut, view.height);
+    renderer.toneMappingExposure = liveMoodFor("compare").exposure;
+    prepareFrame(renderer, compareScene, cam);
+    renderer.render(compareScene, cam);
+    renderer.setScissor(cut, 0, view.width - cut, view.height);
+    renderer.toneMappingExposure = liveMoodFor("main").exposure;
+    prepareFrame(renderer, main, cam);
+    renderer.render(main, cam);
+    renderer.setScissorTest(false);
   }, 1);
   return null;
 }
@@ -368,7 +422,7 @@ interface StageProps {
 
 export default function StudioStage({ reducedMotion, settled }: StageProps) {
   const [generation, setGeneration] = useState(0);
-  const [dpr, setDpr] = useState(1.75);
+  const [dpr, setDpr] = useState(initialDpr);
   const [compareScene] = useState(() => new THREE.Scene());
   const failure = useStudioStore((s) => s.failure);
   const attempt = useStudioStore((s) => s.attempt);
@@ -424,14 +478,15 @@ export default function StudioStage({ reducedMotion, settled }: StageProps) {
         style={{ touchAction: "none" }}
       >
         <color attach="background" args={["#071224"]} />
-        <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(1.75)} />
+        <AdaptiveQuality onDpr={setDpr} />
+        <WeatherRig weather="clear" still={reducedMotion} />
         <Suspense fallback={null}>
           <StudioWorld design={design} />
           {comparing && <CompareWorld design={compareDesign} scene={compareScene} />}
           <StudioCamera room={design.room} reducedMotion={reducedMotion} />
           <SceneReady token={`${design.room}-${attempt}`} enabled={settled} />
         </Suspense>
-        <SplitRenderer compareScene={compareScene} comparing={comparing} />
+        <SplitRenderer compareScene={compareScene} comparing={comparing} moodId={studioEnvMood(design.timeOfDay).id} />
       </Canvas>
     </WebGLBoundary>
   );
