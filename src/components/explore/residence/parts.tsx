@@ -9,10 +9,11 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { useRef } from "react";
 import * as THREE from "three";
 import type { MaterialPresetId } from "@/data/materials";
-import { cachedGeometry, cylinder, metricBox, metricPlane } from "@/components/three/geometry";
+import { cachedGeometry, cylinder, metricBox, metricPlane, metricRoundedBox } from "@/components/three/geometry";
 import { customMaterial, presetMaterial } from "@/components/three/materials";
 import { liveMoodFor } from "@/components/three/mood";
 import { useMoodScope } from "@/components/three/mood-context";
+import { Plant } from "@/components/three/Vegetation";
 
 export type Mat = MaterialPresetId | THREE.Material | THREE.Material[];
 
@@ -47,6 +48,23 @@ export function Bx({ x, y, z, m, cast = true, receive = true, ...events }: BoxPr
       castShadow={cast}
       receiveShadow={receive}
       {...events}
+    />
+  );
+}
+
+/** Box from extents with softly rounded edges: cushions, mattresses, upholstery. */
+export function RBx({ x, y, z, m, r = 0.04, cast = true, receive = true }: { x: Range; y: Range; z: Range; m: Mat; r?: number; cast?: boolean; receive?: boolean }) {
+  const w = Math.abs(x[1] - x[0]);
+  const h = Math.abs(y[1] - y[0]);
+  const d = Math.abs(z[1] - z[0]);
+  const radius = Math.min(r, w / 2, h / 2, d / 2);
+  return (
+    <mesh
+      position={[(x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2]}
+      geometry={metricRoundedBox(w, h, d, radius)}
+      material={resolve(m)}
+      castShadow={cast}
+      receiveShadow={receive}
     />
   );
 }
@@ -144,12 +162,13 @@ export function GlowWash({ x, z, y, gain = 0.4, base = 0.35 }: { x: Range; z: Ra
   );
 }
 
-/** Low-poly foliage blob (olive canopy, bonsai, planting). */
+/**
+ * A leafy cluster (olive canopy, juniper bonsai, ornamental grass) centred on `at`
+ * with radius `r`: leaf cards over a soft core, from the shared vegetation kit.
+ */
 export function Foliage({ at, r, tone = "olive" }: { at: readonly [number, number, number]; r: number; tone?: "olive" | "pine" | "grass" }) {
-  const color = tone === "pine" ? "#2F3E35" : tone === "grass" ? "#6E7A55" : "#5E6B4A";
-  const material = customMaterial(`foliage|${tone}`, () => new THREE.MeshStandardMaterial({ color, roughness: 0.88, flatShading: true }));
-  const geometry = cachedGeometry("foliage-ico", () => new THREE.IcosahedronGeometry(1, 1));
-  return <mesh position={at} scale={r} geometry={geometry} material={material} castShadow receiveShadow />;
+  if (tone === "grass") return <Plant kind="grass" base={[at[0], at[1] - r, at[2]]} h={r * 2.3} w={r * 2.1} />;
+  return <Plant kind={tone === "pine" ? "juniper" : "olive"} base={[at[0], at[1] - r * 0.95, at[2]]} h={r * 2.1} w={r * 2.3} />;
 }
 
 export const sheer = () =>

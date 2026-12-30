@@ -44,6 +44,13 @@ interface ExploreStore {
   failure: "lost" | "error" | null;
   /** Bumped by "Reload 3D view" so the canvas remounts fresh. */
   attempt: number;
+  /**
+   * Photoreal render or the Live 3D model, for views that have a supplied render
+   * (lib/renders.ts). Views without one always run Live 3D, whatever this says.
+   */
+  presentation: Presentation;
+  /** Bumped when a supplied render fails to load, so the page re-checks what it can show. */
+  renderFaults: number;
 
   setMood: (mood: ExteriorMoodId) => void;
   setZone: (zone: ZoneId) => void;
@@ -60,7 +67,11 @@ interface ExploreStore {
   setReady: (ready: boolean) => void;
   setFailure: (failure: "lost" | "error" | null) => void;
   retry: () => void;
+  setPresentation: (presentation: Presentation) => void;
+  noteRenderFault: () => void;
 }
+
+export type Presentation = "render" | "live";
 
 let nonce = 0;
 
@@ -80,6 +91,8 @@ export const useExploreStore = create<ExploreStore>()((set) => ({
   ready: false,
   failure: null,
   attempt: 0,
+  presentation: "render",
+  renderFaults: 0,
 
   setMood: (mood) => set({ mood }),
   setZone: (zone) => set({ zone }),
@@ -96,4 +109,7 @@ export const useExploreStore = create<ExploreStore>()((set) => ({
   setReady: (ready) => set({ ready }),
   setFailure: (failure) => set({ failure }),
   retry: () => set((s) => ({ failure: null, ready: false, attempt: s.attempt + 1 })),
+  // The incoming view reports `ready` itself once it has drawn (canvas frame or image load).
+  setPresentation: (presentation) => set((s) => (s.presentation === presentation ? s : { presentation, ready: false })),
+  noteRenderFault: () => set((s) => ({ renderFaults: s.renderFaults + 1, ready: false })),
 }));

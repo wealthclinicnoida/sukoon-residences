@@ -2,7 +2,11 @@
  * Physical material presets shared by the exterior, the tours and the studio.
  * Textured presets reference a procedural `TextureKind`; untextured ones are
  * plain PBR (metals, glass, emissive). Values are tuned for MeshPhysicalMaterial.
+ *
+ * Presets with a `pbr` binding use the photographic CC0 sets in lib/pbr-sets.ts
+ * (map, normal, roughness) and keep their procedural texture as the fallback.
  */
+import type { PbrSetId } from "@/lib/pbr-sets";
 import type { TextureKind } from "@/lib/texture-synth";
 
 export type MaterialPresetId =
@@ -43,6 +47,17 @@ export type MaterialPresetId =
   | "glass-clear"
   | "glass-warm-glow";
 
+/** Photographic texture binding: which CC0 set, and how to grade it to the preset. */
+export interface PbrBinding {
+  set: PbrSetId;
+  /** Linear RGB multiplier applied to the photographed albedo (matches the preset colour). */
+  tint: [number, number, number];
+  /** Scalar on the roughness map. Default 1. */
+  roughness?: number;
+  /** Normal-map strength. Default 1. */
+  normalScale?: number;
+}
+
 export interface MaterialPreset {
   id: MaterialPresetId;
   label: string;
@@ -62,11 +77,12 @@ export interface MaterialPreset {
   transmission?: number;
   emissive?: string;
   emissiveIntensity?: number;
+  pbr?: PbrBinding;
 }
 
 const presets: MaterialPreset[] = [
   { id: "floor-travertine", label: "Honed Italian Travertine", texture: "travertine", color: "#D8C9AF", tileSizeM: [1.2, 1.2], roughness: 0.55, metalness: 0, bumpScale: 0.6 },
-  { id: "floor-oak", label: "Wide-Plank European Oak", texture: "oak", color: "#B48C5F", tileSizeM: [2.4, 1.2], roughness: 0.56, metalness: 0, bumpScale: 0.5, clearcoat: 0.08 },
+  { id: "floor-oak", label: "Wide-Plank European Oak", texture: "oak", color: "#B48C5F", tileSizeM: [2.4, 1.2], roughness: 0.56, metalness: 0, bumpScale: 0.5, clearcoat: 0.08, pbr: { set: "oak", tint: [1.27, 1.25, 1.19], roughness: 0.85 } },
   { id: "floor-river-stone", label: "River Stone Matte (Kota)", texture: "river-stone", color: "#6E766F", tileSizeM: [0.6, 0.6], roughness: 0.68, metalness: 0, bumpScale: 0.4 },
   { id: "floor-terrazzo", label: "Terrazzo Alabaster", texture: "terrazzo", color: "#ECE6DA", tileSizeM: [1.0, 1.0], roughness: 0.45, metalness: 0, bumpScale: 0.2, clearcoat: 0.2 },
 
@@ -76,7 +92,7 @@ const presets: MaterialPreset[] = [
   { id: "wall-sage-plaster", label: "Muted Sage Plaster", texture: "sage-plaster", color: "#A9B09C", tileSizeM: [2.5, 2.5], roughness: 0.86, metalness: 0, bumpScale: 0.5 },
 
   { id: "ceiling-plaster", label: "Smooth Plaster", texture: "limewash", color: "#EFEAE0", tileSizeM: [4, 4], roughness: 0.92, metalness: 0, bumpScale: 0.15 },
-  { id: "ceiling-cedar", label: "Exposed Cedar", texture: "walnut", color: "#8A5E3F", tileSizeM: [2.4, 1.2], roughness: 0.6, metalness: 0, bumpScale: 0.4 },
+  { id: "ceiling-cedar", label: "Exposed Cedar", texture: "walnut", color: "#8A5E3F", tileSizeM: [2.4, 1.2], roughness: 0.6, metalness: 0, bumpScale: 0.4, pbr: { set: "walnut", tint: [0.51, 0.344, 0.238] } },
 
   { id: "fabric-linen", label: "Oat Linen", texture: "linen", color: "#CFC3AD", tileSizeM: [0.25, 0.25], roughness: 0.92, metalness: 0, bumpScale: 0.4, sheen: 0.4 },
   { id: "fabric-boucle", label: "Cream Bouclé", texture: "boucle", color: "#EEE7DA", tileSizeM: [0.35, 0.35], roughness: 0.96, metalness: 0, bumpScale: 1, sheen: 0.6 },
@@ -84,17 +100,17 @@ const presets: MaterialPreset[] = [
   { id: "fabric-charcoal-linen", label: "Charcoal Linen", texture: "linen", color: "#46443F", tileSizeM: [0.25, 0.25], roughness: 0.94, metalness: 0, bumpScale: 0.4, sheen: 0.3 },
 
   { id: "stone-travertine-block", label: "Monolithic Travertine", texture: "travertine", color: "#D3C2A5", tileSizeM: [0.9, 0.9], roughness: 0.5, metalness: 0, bumpScale: 0.5 },
-  { id: "wood-walnut", label: "Sculpted Walnut", texture: "walnut", color: "#5B4131", tileSizeM: [1.2, 0.6], roughness: 0.48, metalness: 0, bumpScale: 0.3, clearcoat: 0.12 },
-  { id: "wood-ash", label: "Pale Ash", texture: "ash", color: "#D4C2A3", tileSizeM: [1.2, 0.6], roughness: 0.6, metalness: 0, bumpScale: 0.3 },
+  { id: "wood-walnut", label: "Sculpted Walnut", texture: "walnut", color: "#5B4131", tileSizeM: [1.2, 0.6], roughness: 0.48, metalness: 0, bumpScale: 0.3, clearcoat: 0.12, pbr: { set: "walnut", tint: [0.21, 0.162, 0.147], roughness: 0.9 } },
+  { id: "wood-ash", label: "Pale Ash", texture: "ash", color: "#D4C2A3", tileSizeM: [1.2, 0.6], roughness: 0.6, metalness: 0, bumpScale: 0.3, pbr: { set: "oak", tint: [1.8, 2.2, 2.8] } },
 
   { id: "rug-jute", label: "Hand-Knotted Jute", texture: "jute", color: "#B39B73", tileSizeM: [0.6, 0.6], roughness: 1, metalness: 0, bumpScale: 1.4 },
   { id: "rug-wool-abstract", label: "Wool Abstract", texture: "wool", color: "#DCD1BF", tileSizeM: [2.4, 2.4], roughness: 1, metalness: 0, bumpScale: 0.6, sheen: 0.5 },
 
   { id: "stone-basalt", label: "Flamed Basalt", texture: "basalt", color: "#2C2E30", tileSizeM: [1.2, 1.2], roughness: 0.62, metalness: 0, bumpScale: 0.4 },
-  { id: "facade-limestone", label: "Limestone Cladding", texture: "travertine", color: "#E2D6C2", tileSizeM: [3, 3], roughness: 0.7, metalness: 0, bumpScale: 0.4 },
-  { id: "facade-cedar", label: "Dark Cedar Louvres", texture: "fluted-timber", color: "#3B2C22", tileSizeM: [1.2, 1.2], roughness: 0.62, metalness: 0, bumpScale: 1.5 },
-  { id: "concrete-board", label: "Board-Formed Concrete", texture: "concrete", color: "#B4AFA5", tileSizeM: [3, 3], roughness: 0.86, metalness: 0, bumpScale: 0.6 },
-  { id: "pool-water", label: "Infinity Pool Water", texture: "water", color: "#3D5E66", tileSizeM: [4, 4], roughness: 0.04, metalness: 0, clearcoat: 1 },
+  { id: "facade-limestone", label: "Limestone Cladding", texture: "travertine", color: "#E2D6C2", tileSizeM: [3, 3], roughness: 0.7, metalness: 0, bumpScale: 0.4, pbr: { set: "limestone", tint: [2.0, 2.15, 2.5] } },
+  { id: "facade-cedar", label: "Dark Cedar Louvres", texture: "fluted-timber", color: "#3B2C22", tileSizeM: [1.2, 1.2], roughness: 0.62, metalness: 0, bumpScale: 1.5, pbr: { set: "walnut", tint: [0.1, 0.085, 0.082], roughness: 0.95 } },
+  { id: "concrete-board", label: "Board-Formed Concrete", texture: "concrete", color: "#B4AFA5", tileSizeM: [3, 3], roughness: 0.86, metalness: 0, bumpScale: 0.6, pbr: { set: "concrete", tint: [2.1, 2.25, 2.6] } },
+  { id: "pool-water", label: "Infinity Pool Water", texture: "water", color: "#2F5F66", tileSizeM: [4, 4], roughness: 0.03, metalness: 0, clearcoat: 1 },
 
   { id: "metal-brushed-brass", label: "Brushed Antique Brass", color: "#B08D57", roughness: 0.34, metalness: 1 },
   { id: "metal-matte-bronze", label: "Matte Bronze", color: "#6F5A43", roughness: 0.55, metalness: 1 },

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { cta } from "@/components/ui/cta";
 import { cx } from "@/lib/cx";
-import { useIsApplePlatform, useModalDialog, useScrolledPast } from "@/lib/hooks";
+import { useHeaderOverDark, useIsApplePlatform, useModalDialog, useScrolledPast } from "@/lib/hooks";
 import { appRoutes, overlayHeaderRoutes, primaryNav } from "@/lib/routes";
 import { useSanctuaryStore, useSavedCount } from "@/store/useSanctuaryStore";
 import { AmbientToggle } from "./AmbientToggle";
@@ -16,24 +16,26 @@ const isActive = (pathname: string, href: string) => pathname === href || pathna
 
 /**
  * Floating header. Transparent over full-bleed heroes, frosted alabaster with a 1px
- * hairline once the page scrolls, navy over the 3D app routes. Every value it reads
+ * hairline once the page scrolls, frosted navy over dark bands (data-tone="navy") and
+ * the 3D app routes. Every value it reads
  * from the browser (scroll, platform, saved count) has a server snapshot, so the first
  * client render always matches the HTML.
  */
 export function SiteHeader() {
   const pathname = usePathname();
   const scrolled = useScrolledPast(32);
+  const overDark = useHeaderOverDark();
   const apple = useIsApplePlatform();
   const savedCount = useSavedCount();
   const setPaletteOpen = useSanctuaryStore((s) => s.setCommandPaletteOpen);
   const setSavedOpen = useSanctuaryStore((s) => s.setSavedDrawerOpen);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const tone = appRoutes.has(pathname) ? "navy" : overlayHeaderRoutes.has(pathname) && !scrolled ? "overlay" : "light";
+  const tone = appRoutes.has(pathname) || (scrolled && overDark) ? "navy" : overlayHeaderRoutes.has(pathname) && !scrolled ? "overlay" : "light";
   const ctaClass = tone === "light" ? cta.ghostDark : cta.ghostLight;
 
   return (
-    <header data-header={tone} className="site-header fixed inset-x-0 top-0 z-50">
+    <header data-header={tone} className="site-header intro-shell fixed inset-x-0 top-0 z-50">
       <div className="mx-auto grid h-[72px] max-w-[1600px] grid-cols-[1fr_auto] items-center gap-6 px-5 md:px-10 lg:grid-cols-[1fr_auto_1fr]">
         <Link href="/" className="justify-self-start text-[15px] md:text-base" aria-label="Sukoon Residences, home">
           <Wordmark />

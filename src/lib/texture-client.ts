@@ -148,6 +148,20 @@ export function loadTextureSet(kind: TextureKind, options: TextureSetOptions = {
   return promise;
 }
 
+/** Count an external texture load (photographic PBR sets, HDR environments) in the loading progress. */
+export function trackTextureJob<T>(job: Promise<T>): Promise<T> {
+  const gen = generation;
+  requested += 1;
+  emit();
+  const finish = () => {
+    if (gen !== generation) return;
+    completed += 1;
+    emit();
+  };
+  job.then(finish, finish);
+  return job;
+}
+
 /** Tear down: terminate workers and forget everything in flight. Call after disposing the texture cache. */
 export function resetTextureClient(): void {
   generation += 1;

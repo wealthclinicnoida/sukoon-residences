@@ -117,3 +117,12 @@ export function stepMood(m: LightingMood, t: number, live: LiveMood = liveMood):
   live.exposure += (target.exposure - live.exposure) * t;
   live.stars += (target.stars - live.stars) * t;
 }
+
+/**
+ * 0 in daylight, rising through the low-sun moods to 1 once the sun is below the horizon.
+ * Gates every artificial light seen from outside, so lit glazing and lanterns read warm
+ * at dusk and night and never as flat yellow panels by day.
+ */
+export function duskOf(live: LiveMood): number {
+  return 1 - THREE.MathUtils.smoothstep(live.sunDir.y, -0.05, 0.2);
+}

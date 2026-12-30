@@ -9,19 +9,27 @@
  *
  * Variants (e.g. one per building level) are separate instances sharing the same GPU
  * textures, so their opacity can animate independently.
+ *
+ * Presets bound to a photographic CC0 set (data/materials.ts `pbr`) load those files
+ * first and fall back to the procedural worker maps if any file fails.
  */
 import * as THREE from "three";
 import { getMaterialPreset, type MaterialPreset, type MaterialPresetId } from "@/data/materials";
+import { pbrSets } from "@/lib/pbr-sets";
 import { loadTextureSet } from "@/lib/texture-client";
 import type { TextureSet } from "@/lib/textures";
+import { loadPbrSet, tiled, type PbrTextures } from "./pbr-textures";
 
 const HERO_SIZE: ReadonlySet<MaterialPresetId> = new Set(["floor-travertine", "floor-oak", "floor-river-stone", "floor-terrazzo", "wall-limewash", "wall-fluted-timber", "facade-limestone", "pool-water"]);
 
 const materials = new Map<string, THREE.MeshPhysicalMaterial>();
 const variantsByPreset = new Map<MaterialPresetId, Set<THREE.MeshPhysicalMaterial>>();
 const texturesByPreset = new Map<MaterialPresetId, TextureSet>();
+const photosByPreset = new Map<MaterialPresetId, PbrTextures>();
 const requestedPresets = new Set<MaterialPresetId>();
 const custom = new Map<string, THREE.Material>();
+/** Bumped on disposal so late results from an earlier GPU generation are ignored. */
+let generation = 0;
 
 function hashSeed(id: string): number {
   let h = 2166136261;
@@ -42,9 +50,51 @@ function applyTextures(preset: MaterialPreset, material: THREE.MeshPhysicalMater
   material.needsUpdate = true;
 }
 
+function applyPhotos(preset: MaterialPreset, material: THREE.MeshPhysicalMaterial, set: PbrTextures) {
+  const binding = preset.pbr;
+  if (!binding) return;
+  material.map = set.map;
+  material.normalMap = set.normalMap;
+  const strength = binding.normalScale ?? 1;
+  material.normalScale.set(strength, strength);
+  material.bumpMap = null;
+  material.roughnessMap = set.roughnessMap;
+  material.roughness = set.roughnessMap ? (binding.roughness ?? 1) : preset.roughness;
+  material.color.setRGB(binding.tint[0], binding.tint[1], binding.tint[2], THREE.LinearSRGBColorSpace);
+  material.needsUpdate = true;
+}
+
 function requestTextures(preset: MaterialPreset) {
-  if (!preset.texture || requestedPresets.has(preset.id)) return;
+  if (requestedPresets.has(preset.id)) return;
+  if (!preset.texture && !preset.pbr) return;
   requestedPresets.add(preset.id);
+  const binding = preset.pbr;
+  if (!binding) {
+    requestProcedural(preset);
+    return;
+  }
+  const gen = generation;
+  const sizeM = pbrSets[binding.set].sizeM;
+  loadPbrSet(binding.set)
+    .then((base) => {
+      if (gen !== generation) return;
+      const set: PbrTextures = {
+        map: tiled(base.map, sizeM),
+        normalMap: tiled(base.normalMap, sizeM),
+        roughnessMap: base.roughnessMap ? tiled(base.roughnessMap, sizeM) : null,
+      };
+      photosByPreset.set(preset.id, set);
+      for (const material of variantsByPreset.get(preset.id) ?? []) applyPhotos(preset, material, set);
+    })
+    .catch(() => {
+      // The photographed files are unavailable: the synthesised maps still dress the surface.
+      if (gen === generation) requestProcedural(preset);
+    });
+}
+
+function requestProcedural(preset: MaterialPreset) {
+  if (!preset.texture) return;
+  const gen = generation;
   const tile = preset.tileSizeM ?? [1, 1];
   loadTextureSet(preset.texture, {
     size: HERO_SIZE.has(preset.id) ? 512 : 256,
@@ -53,7 +103,7 @@ function requestTextures(preset: MaterialPreset) {
     normals: preset.texture === "water" || preset.texture === "fluted-timber",
   })
     .then((set) => {
-      if (!requestedPresets.has(preset.id)) return; // Disposed meanwhile.
+      if (gen !== generation || photosByPreset.has(preset.id)) return; // Disposed meanwhile, or the photographs won.
       for (const tex of [set.map, set.roughnessMap, set.bumpMap, set.normalMap]) tex?.repeat.set(1 / tile[0], 1 / tile[1]);
       texturesByPreset.set(preset.id, set);
       for (const material of variantsByPreset.get(preset.id) ?? []) applyTextures(preset, material, set);
@@ -101,8 +151,10 @@ export function presetMaterial(id: MaterialPresetId, variant = "base"): THREE.Me
   let set = variantsByPreset.get(id);
   if (!set) variantsByPreset.set(id, (set = new Set()));
   set.add(material);
+  const photos = photosByPreset.get(id);
   const textures = texturesByPreset.get(id);
-  if (textures) applyTextures(preset, material, textures);
+  if (photos) applyPhotos(preset, material, photos);
+  else if (textures) applyTextures(preset, material, textures);
   else requestTextures(preset);
   return material;
 }
@@ -118,11 +170,13 @@ export function customMaterial<T extends THREE.Material>(key: string, create: ()
 
 /** Free every material (GPU programs and uniforms). Textures are disposed separately. */
 export function disposeMaterials(): void {
+  generation += 1;
   for (const m of materials.values()) m.dispose();
   for (const m of custom.values()) m.dispose();
   materials.clear();
   custom.clear();
   variantsByPreset.clear();
   texturesByPreset.clear();
+  photosByPreset.clear();
   requestedPresets.clear();
 }

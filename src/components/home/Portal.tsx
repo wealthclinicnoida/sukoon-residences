@@ -183,59 +183,73 @@ function ElevationPoster() {
 }
 
 /**
- * Band 3 (#portal): the 360° portal on navy. The live massing model opens the 2B + 5F stack,
- * glows a level from the strip or the hotspot legend, and orbits on drag; the SVG section
- * stays as the poster and the no-WebGL fallback.
+ * Band 3 (#portal): the 360° portal on navy. A headline row, then the live massing model
+ * at full width: HDRI-lit limestone, walnut and glass on the ridge, opening the 2B + 5F
+ * stack, glowing a level from the strip or the hotspot bar, orbiting on drag, day or
+ * dusk. The SVG section stays as the poster and the no-WebGL fallback.
  */
 export function Portal() {
   return (
     <section id="portal" data-tone="navy" aria-labelledby="portal-title" className="relative overflow-hidden">
-      <div className="mx-auto grid max-w-[1600px] gap-16 px-5 py-28 md:px-10 md:py-40 lg:grid-cols-12 lg:gap-10">
-        <div className="lg:col-span-4">
-          <Reveal>
-            <Eyebrow index="03" className="text-stone-muted">
-              360° Tour
-            </Eyebrow>
-          </Reveal>
-          <Reveal delay={80}>
-            <h2 id="portal-title" className="mt-10 font-display text-headline font-light tracking-display">
-              Step inside the show villa.
-            </h2>
-          </Reveal>
-          <Reveal delay={160}>
-            <p className="mt-8 max-w-md text-[15px] leading-relaxed text-alabaster/80">
-              Orbit the building on its ridge at dawn or by lamplight, lift a single floor out of the {building.configuration} stack, then walk the Sky Villa room by room in full 360°.
-            </p>
-          </Reveal>
-          <Reveal delay={220}>
-            <dl className="mt-12 grid grid-cols-3 border-t border-hairline-dark">
+      <div className="mx-auto max-w-[1600px] px-5 py-28 md:px-10 md:py-36">
+        <div className="grid gap-10 lg:grid-cols-12 lg:items-end">
+          <div className="lg:col-span-6">
+            <Reveal>
+              <Eyebrow index="03" className="text-stone-muted">
+                360° Tour
+              </Eyebrow>
+            </Reveal>
+            <Reveal delay={80}>
+              <h2 id="portal-title" className="mt-10 font-display text-[clamp(2.75rem,5.6vw,6rem)] font-light leading-[0.95] tracking-display">
+                Step inside <span className="italic">the show villa.</span>
+              </h2>
+            </Reveal>
+          </div>
+          <div className="lg:col-span-5 lg:col-start-8">
+            <Reveal delay={160}>
+              <p className="max-w-md text-[15px] leading-relaxed text-alabaster/80">
+                Orbit the building on its ridge by overcast daylight or at dusk, lift a single floor out of the {building.configuration} stack, then walk the Sky Villa room by room in full 360°.
+              </p>
+            </Reveal>
+            <Reveal delay={220} className="mt-8 flex flex-wrap items-center gap-6">
+              <Magnetic>
+                <Link href={exploreHref()} className={cta.light} data-cursor="360">
+                  Enter 360° Tour
+                </Link>
+              </Magnetic>
+              <Link href={exploreHref({ view: "scene", scene: "living-pavilion" })} className={textLink}>
+                Begin in the Living Pavilion <ArrowRight className="size-3.5" strokeWidth={1.25} aria-hidden="true" />
+              </Link>
+            </Reveal>
+          </div>
+        </div>
+
+        <Reveal delay={120} className="mt-14 md:mt-20">
+          <PortalTeaser massing={massing} hotspots={hotspots} legend={legend} strip={strip} poster={<ElevationPoster />} />
+        </Reveal>
+
+        <div className="mt-12 grid gap-10 md:grid-cols-12 md:items-center">
+          <Reveal className="md:col-span-6">
+            <dl className="grid grid-cols-3">
               {facts.map((f) => (
-                <div key={f.label} className="flex flex-col-reverse border-l border-hairline-dark py-6 pl-4 first:border-l-0 first:pl-0">
+                <div key={f.label} className="flex flex-col-reverse border-l border-hairline-dark pl-4 first:border-l-0 first:pl-0">
                   <dt className="spec mt-2 text-[10px] uppercase tracking-[0.18em] text-stone-muted">{f.label}</dt>
-                  <dd className="font-display text-4xl font-light">
+                  <dd className="font-display text-5xl font-light leading-none [font-variant-numeric:lining-nums_tabular-nums]">
                     <RollingStat value={f.value} duration={1200} />
                   </dd>
                 </div>
               ))}
             </dl>
           </Reveal>
-          <Reveal delay={280} className="mt-12 flex flex-wrap items-center gap-6">
-            <Link href={exploreHref()} className={cta.light} data-cursor="360">
-              Enter 360° Tour
-            </Link>
-            <Link href={exploreHref({ view: "scene", scene: "living-pavilion" })} className={textLink}>
-              Begin in the Living Pavilion <ArrowRight className="size-3.5" strokeWidth={1.25} aria-hidden="true" />
-            </Link>
-          </Reveal>
-          <Reveal delay={320}>
-            <ul className="mt-8 flex flex-wrap gap-2" aria-label="Jump straight in">
+          <Reveal delay={120} className="md:col-span-6">
+            <ul className="flex flex-wrap gap-2 md:justify-end" aria-label="Jump straight in">
               {pills.map((p) => (
                 <li key={p.label}>
                   <Magnetic>
                     <Link
                       href={p.href}
                       data-cursor="360"
-                      className="spec inline-flex items-center gap-2 border border-hairline-dark px-3 py-2 text-[10px] uppercase tracking-[0.18em] text-alabaster/85 transition-colors duration-500 hover:border-bronze hover:text-alabaster"
+                      className="spec inline-flex items-center gap-2 border border-hairline-dark px-3 py-2.5 text-[10px] uppercase tracking-[0.18em] text-alabaster/85 transition-colors duration-500 hover:border-bronze hover:text-alabaster"
                     >
                       <span aria-hidden="true" className="size-1 bg-bronze" />
                       {p.label}
@@ -246,10 +260,6 @@ export function Portal() {
             </ul>
           </Reveal>
         </div>
-
-        <Reveal delay={120} className="lg:col-span-8">
-          <PortalTeaser massing={massing} hotspots={hotspots} legend={legend} strip={strip} poster={<ElevationPoster />} />
-        </Reveal>
       </div>
     </section>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { Html, OrbitControls } from "@react-three/drei";
+import { OrbitControls } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
@@ -13,6 +13,7 @@ import { HimalayanRidges } from "@/components/three/HimalayanRidges";
 import { MoodRig } from "@/components/three/MoodRig";
 import { ProceduralEnvironment } from "@/components/three/ProceduralEnvironment";
 import { SkyDome } from "@/components/three/SkyDome";
+import { SceneHtml } from "@/components/three/SceneHtml";
 import { useExploreStore } from "../explore-store";
 import { Building } from "./Building";
 import { levelAtHeight, liveFade, liveLift } from "./isolation";
@@ -187,7 +188,7 @@ function Hotspots() {
             groups.current[i] = g;
           }}
         >
-          <Html position={h.position as [number, number, number]} center zIndexRange={[20, 0]}>
+          <SceneHtml position={h.position as [number, number, number]}>
             <button
               ref={(el) => {
                 beacons.current[i] = el;
@@ -205,7 +206,7 @@ function Hotspots() {
               <span className="beacon-dot spec">{h.index}</span>
               <span className="beacon-label">{h.label}</span>
             </button>
-          </Html>
+          </SceneHtml>
         </group>
       ))}
     </group>
@@ -222,7 +223,7 @@ export function ExteriorScene({ mood, focus, reducedMotion }: { mood: LightingMo
       <HimalayanRidges floor={VALLEY_FLOOR} mistInner={90} />
       <ProceduralEnvironment mood={mood} />
       <Building focus={focus} reducedMotion={reducedMotion} />
-      <Landscape />
+      <Landscape still={reducedMotion} />
       <Hotspots />
       <CameraRig focus={focus} reducedMotion={reducedMotion} />
     </>

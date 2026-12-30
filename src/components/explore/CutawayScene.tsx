@@ -1,6 +1,6 @@
 "use client";
 
-import { Html, OrbitControls } from "@react-three/drei";
+import { OrbitControls } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import * as THREE from "three";
@@ -10,17 +10,20 @@ import type { PlanRoom } from "@/data/residences";
 import { rectArea } from "@/data/types";
 import { getTourScene, orbitShot, type LightingMood } from "@/data/tours";
 import { formatDimensions } from "@/lib/format";
-import { HimalayanRidges } from "@/components/three/HimalayanRidges";
 import { metricPlane } from "@/components/three/geometry";
 import { customMaterial } from "@/components/three/materials";
 import { MoodRig } from "@/components/three/MoodRig";
 import { ProceduralEnvironment } from "@/components/three/ProceduralEnvironment";
-import { SkyDome } from "@/components/three/SkyDome";
+import { SceneHtml } from "@/components/three/SceneHtml";
+import { StudioBackdrop } from "@/components/three/StudioBackdrop";
 import { useExploreStore } from "./explore-store";
-import { RESIDENCE_DEPTH, RESIDENCE_WIDTH, floorY, planFor } from "./residence/layout";
+import { RESIDENCE_DEPTH, RESIDENCE_WIDTH, UPPER_FLOOR_Y, floorY, planFor } from "./residence/layout";
 import { ShowResidence } from "./residence/ShowResidence";
 
 export const CUT_HEIGHT = 1.15;
+
+/** Where the model stands on the studio floor: under the base slab, or under the upper level's slabs. */
+const standY = (level: CutawayLevelId) => (level === "sky-villa-lower" ? -0.46 : UPPER_FLOOR_Y - 0.21);
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
@@ -146,7 +149,7 @@ function RoomLabels({ level, onEnter }: { level: CutawayLevelId; onEnter: (room:
         if (!tour && !big) return null;
         const { x, y, w, d } = room.rect;
         return (
-          <Html key={room.id} position={[x + w / 2, fy + CUT_HEIGHT + 0.25, y + d / 2]} center zIndexRange={[20, 0]}>
+          <SceneHtml key={room.id} position={[x + w / 2, fy + CUT_HEIGHT + 0.25, y + d / 2]}>
             {tour ? (
               <button
                 type="button"
@@ -168,7 +171,7 @@ function RoomLabels({ level, onEnter }: { level: CutawayLevelId; onEnter: (room:
                 <span className="cutaway-label-name">{room.label}</span>
               </span>
             )}
-          </Html>
+          </SceneHtml>
         );
       })}
     </group>
@@ -199,9 +202,8 @@ export function CutawayScene({ level, mood, reducedMotion, onEnterScene }: Cutaw
   return (
     <>
       <MoodRig mood={mood} fogScale={0.2} shadowCentre={[8.5, floorY(level), 7]} shadowExtent={15} />
-      <SkyDome />
-      <HimalayanRidges floor={-38} mistInner={45} />
-      <ProceduralEnvironment mood={mood} interior />
+      <StudioBackdrop centre={[RESIDENCE_WIDTH / 2, RESIDENCE_DEPTH / 2]} floor={standY(level)} shadowKey={level} />
+      <ProceduralEnvironment mood={mood} interior hdri="studio" />
       <ShowResidence
         key={level}
         levels={[level]}

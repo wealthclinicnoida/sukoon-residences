@@ -34,8 +34,13 @@ export type PaletteKey = keyof typeof palette;
 export const easeArchitectural = [0.22, 1, 0.36, 1] as const;
 
 export const motion = {
-  /** Preloader must finish within this budget (ms). */
-  preloaderBudgetMs: 1800,
+  /**
+   * Hard ceiling for the first-visit preloader (ms from first paint to the page in full view):
+   * the parting starts by `preloaderBudgetMs - preloaderExitMs` whatever is still loading.
+   */
+  preloaderBudgetMs: 4500,
+  /** The preloader's parting onto the page (ms). */
+  preloaderExitMs: 1050,
   reveal: 1.1,
   curtain: 1.4,
   hover: 0.45,

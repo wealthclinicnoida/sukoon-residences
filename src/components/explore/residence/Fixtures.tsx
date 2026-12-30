@@ -6,7 +6,7 @@
  * furniture (Furnishings.tsx) and the studio variants (Variants.tsx) both build on
  * these, so the two can never drift apart. Plan metres, relative to the floor.
  */
-import { Bx, Cyl, Foliage, GlowBox, firelight, lampGlow, sheer, shadowGap } from "./parts";
+import { Bx, Cyl, Foliage, GlowBox, RBx, firelight, lampGlow, sheer, shadowGap } from "./parts";
 
 /** Basalt hearth and the brass floor lamp at the sofa corner. */
 export function LivingFixtures() {
@@ -75,11 +75,12 @@ export function MasterFixtures() {
       <Bx x={[8.06, 8.14]} y={[0, 3.2]} z={[3.3, 8.25]} m="wall-fluted-timber" />
 
       {/* Upholstered platform and bedding */}
-      <Bx x={[8.2, 10.4]} y={[0, 0.3]} z={[4.5, 6.7]} m="fabric-charcoal-linen" />
-      <Bx x={[8.25, 10.35]} y={[0.3, 0.55]} z={[4.55, 6.65]} m="fabric-linen" />
-      <Bx x={[8.95, 10.4]} y={[0.55, 0.6]} z={[4.5, 6.7]} m="fabric-boucle" />
-      <Bx x={[8.32, 8.78]} y={[0.55, 0.78]} z={[4.7, 5.5]} m="fabric-linen" />
-      <Bx x={[8.32, 8.78]} y={[0.55, 0.78]} z={[5.7, 6.5]} m="fabric-linen" />
+      <RBx x={[8.2, 10.4]} y={[0, 0.3]} z={[4.5, 6.7]} m="fabric-charcoal-linen" r={0.04} />
+      <RBx x={[8.25, 10.35]} y={[0.28, 0.55]} z={[4.55, 6.65]} m="fabric-linen" r={0.08} />
+      <RBx x={[8.95, 10.42]} y={[0.53, 0.6]} z={[4.48, 6.72]} m="fabric-boucle" r={0.03} />
+      <RBx x={[8.32, 8.8]} y={[0.53, 0.78]} z={[4.7, 5.5]} m="fabric-linen" r={0.1} />
+      <RBx x={[8.32, 8.8]} y={[0.53, 0.78]} z={[5.7, 6.5]} m="fabric-linen" r={0.1} />
+      <RBx x={[8.8, 9.02]} y={[0.55, 0.72]} z={[5.15, 6.05]} m="fabric-saddle-leather" r={0.07} />
 
       {/* Blackened-bronze canopy with sheer linen */}
       {CANOPY_POSTS.map(([x, z]) => (

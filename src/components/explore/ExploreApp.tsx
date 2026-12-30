@@ -16,6 +16,10 @@
  *
  * The stage is next/dynamic with ssr: false, so three.js never reaches the server
  * bundle or this chunk. Every panel keeps working if WebGL is unavailable.
+ *
+ * Render View: where the agency has supplied a photoreal render (lib/renders.ts), the
+ * exterior and cutaway open on it instead of the Live 3D model, with a Render / Live 3D
+ * toggle beside the view tabs. Without renders nothing changes. The 360° tour is always live.
  */
 import { Building2, Layers, Orbit, RotateCcw } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -27,6 +31,7 @@ import { getLevel, getUnit } from "@/data/residences";
 import { cutawayLevels, getTourScene, guidedTourOrder, tourScenes } from "@/data/tours";
 import type { AssetSlotId } from "@/lib/assets";
 import { usePrefersReducedMotion } from "@/lib/hooks";
+import { cutawayRenderFor, hasExteriorRender } from "@/lib/renders";
 import { parseExploreParams } from "@/lib/route-params";
 import { exploreHref, type ExploreState } from "@/lib/routes";
 import { useTextureProgress } from "@/lib/texture-progress";
@@ -34,7 +39,7 @@ import { cx } from "@/lib/cx";
 import { PauseBrackets } from "@/components/brand/PauseBrackets";
 import { ArchitecturalPlate } from "@/components/plate/ArchitecturalPlate";
 import { cta } from "@/components/ui/cta";
-import { useExploreStore } from "./explore-store";
+import { useExploreStore, type Presentation } from "./explore-store";
 import { CutawayPanel } from "./panels/CutawayPanel";
 import { ExteriorControls, HotspotCard } from "./panels/ExteriorControls";
 import { FloorPlatePanel } from "./panels/FloorPlatePanel";
@@ -46,6 +51,8 @@ import { BackdropCredit } from "./ui/BackdropCredit";
 import { eyebrow, panel, type Go } from "./ui/styles";
 
 const ExploreStage = dynamic(() => import("./ExploreStage"), { ssr: false });
+const PhotorealExterior = dynamic(() => import("./photoreal/PhotorealExterior"));
+const PhotorealCutaway = dynamic(() => import("./photoreal/PhotorealCutaway"));
 
 /** Matches .explore-veil's transition in globals.css. */
 const VEIL_MS = 380;
@@ -121,6 +128,34 @@ function ModeTabs({ state, go }: { state: ExploreState; go: Go }) {
   );
 }
 
+/* ---------------- Render / Live 3D ---------------- */
+
+const PRESENTATIONS: { id: Presentation; label: string }[] = [
+  { id: "render", label: "Render" },
+  { id: "live", label: "Live 3D" },
+];
+
+/** Hairline toggle, shown only for views that have a supplied render. */
+function PresentationToggle() {
+  const presentation = useExploreStore((s) => s.presentation);
+  const setPresentation = useExploreStore((s) => s.setPresentation);
+  return (
+    <div role="group" aria-label="Presentation" className={cx(panel, "pointer-events-auto flex")}>
+      {PRESENTATIONS.map((p) => (
+        <button
+          key={p.id}
+          type="button"
+          aria-pressed={presentation === p.id}
+          onClick={() => setPresentation(p.id)}
+          className="spec inline-flex h-10 items-center border-r border-hairline-dark px-3 text-[10px] uppercase tracking-[0.18em] text-alabaster/80 transition-colors last:border-r-0 hover:text-alabaster aria-pressed:bg-bronze/15 aria-pressed:text-alabaster sm:px-4"
+        >
+          {p.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /* ---------------- Loader and fallback ---------------- */
 
 function StageLoader({ show }: { show: boolean }) {
@@ -186,7 +221,15 @@ export function ExploreApp() {
   const ready = useExploreStore((s) => s.ready);
   const failure = useExploreStore((s) => s.failure);
   const hotspotOpen = useExploreStore((s) => s.hotspot !== null);
+  const presentation = useExploreStore((s) => s.presentation);
+  // Re-read render availability after a supplied render fails to load.
+  useExploreStore((s) => s.renderFaults);
   const pending = useRef<number | null>(null);
+
+  const photo = mode === "exterior" && hasExteriorRender() ? "exterior" : state.view === "cutaway" && cutawayRenderFor(state.level) ? "cutaway" : null;
+  const showRender = photo !== null && presentation === "render";
+  const calibrate = process.env.NODE_ENV !== "production" && params.has("calibrate");
+  const stageFailure = showRender ? null : failure;
 
   const go = useCallback<Go>(
     (next) => {
@@ -251,6 +294,10 @@ export function ExploreApp() {
   }, []);
 
   const { announce, stage } = describe(state);
+  const renderLabel =
+    photo === "exterior"
+      ? "Photoreal render of Sukoon Residences. Tab through the levels; press Enter to explore one."
+      : "Photoreal cutaway of the Sky Villa. Tab through the rooms; press Enter to enter one in 360°.";
   const panelOpen = state.view === "level" || state.view === "unit";
   const railLevel = state.view === "level" ? state.level : state.view === "unit" ? (getUnit(state.unitId)?.levelId ?? null) : null;
 
@@ -258,24 +305,35 @@ export function ExploreApp() {
     <div data-tone="navy" className="relative h-svh overflow-hidden bg-navy-deep text-alabaster">
       <h1 className="sr-only">Explore Sukoon Residences in 3D</h1>
 
-      <div
-        className="absolute inset-0 z-0 focus-visible:outline-offset-[-3px]"
-        role="application"
-        aria-roledescription="3D view"
-        aria-label={stage}
-        tabIndex={0}
-        data-stage="true"
-      >
-        <ExploreStage state={state} go={go} reducedMotion={reduced} />
-      </div>
+      {showRender ? (
+        <div className="absolute inset-0 z-0" role="region" aria-roledescription="render view" aria-label={renderLabel} data-stage="true">
+          {photo === "exterior" ? (
+            <PhotorealExterior state={state} go={go} reducedMotion={reduced} calibrate={calibrate} />
+          ) : (
+            state.view === "cutaway" && <PhotorealCutaway level={state.level} go={go} reducedMotion={reduced} calibrate={calibrate} />
+          )}
+        </div>
+      ) : (
+        <div
+          className="absolute inset-0 z-0 focus-visible:outline-offset-[-3px]"
+          role="application"
+          aria-roledescription="3D view"
+          aria-label={stage}
+          tabIndex={0}
+          data-stage="true"
+        >
+          <ExploreStage state={state} go={go} reducedMotion={reduced} />
+        </div>
+      )}
 
-      {failure && <StageFallback state={state} failure={failure} />}
-      <div aria-hidden="true" className="explore-veil absolute inset-0 z-10 bg-navy-deep" data-on={veil && !failure ? "true" : "false"} />
-      <StageLoader show={!ready && !failure} />
+      {stageFailure && <StageFallback state={state} failure={stageFailure} />}
+      <div aria-hidden="true" className="explore-veil absolute inset-0 z-10 bg-navy-deep" data-on={veil && !stageFailure ? "true" : "false"} />
+      <StageLoader show={!ready && !stageFailure} />
 
       <div className="pointer-events-none absolute inset-0 z-20">
-        <div className="pointer-events-none absolute top-[88px] left-4 sm:left-6">
+        <div className="pointer-events-none absolute top-[88px] left-4 flex gap-2 sm:left-6">
           <ModeTabs state={state} go={go} />
+          {photo && <PresentationToggle />}
         </div>
 
         {mode === "exterior" && (
@@ -302,10 +360,10 @@ export function ExploreApp() {
             </div>
 
             {/* Clear of the controls (bottom-left) and, with a panel open, below the level rail. */}
-            {!failure && <BackdropCredit className={cx("absolute right-6 bottom-6", panelOpen ? "max-w-[14rem] max-lg:hidden" : "max-md:hidden")} />}
+            {!failure && !showRender && <BackdropCredit className={cx("absolute right-6 bottom-6", panelOpen ? "max-w-[14rem] max-lg:hidden" : "max-md:hidden")} />}
 
             {panelOpen && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 flex max-h-[64svh] flex-col lg:inset-x-auto lg:top-[88px] lg:right-[16.5rem] lg:bottom-6 lg:max-h-none lg:w-[26rem]">
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 flex max-h-[64svh] flex-col lg:inset-x-auto lg:top-[88px] lg:right-[18.5rem] lg:bottom-6 lg:max-h-none lg:w-[26rem]">
                 {state.view === "level" ? (
                   <FloorPlatePanel key={state.level} levelId={state.level} go={go} />
                 ) : (
@@ -321,8 +379,7 @@ export function ExploreApp() {
             <div className="pointer-events-none absolute inset-x-0 bottom-0 flex max-h-[46svh] flex-col md:inset-x-auto md:top-[140px] md:bottom-6 md:left-6 md:max-h-none md:w-[22rem]">
               <CutawayPanel level={state.level} go={go} />
             </div>
-            {/* The panel is the left column from tablets up, so the bottom-right corner is clear. */}
-            {!failure && <BackdropCredit className="absolute right-6 bottom-6 max-md:hidden" />}
+            {/* No backdrop credit here: the cutaway stands on a studio backdrop, not the valley panorama. */}
           </>
         )}
 
@@ -330,7 +387,9 @@ export function ExploreApp() {
         {state.view === "scene" && <TourHud sceneId={state.scene} go={go} credit={!failure} />}
 
         {/* Phones and small tablets: under the view tabs, where no panel, rail or strip reaches. */}
-        {!failure && <BackdropCredit className={cx("absolute top-[136px] left-4 max-w-[15rem]", mode === "exterior" && panelOpen ? "lg:hidden" : "md:hidden")} />}
+        {!failure && !showRender && mode !== "cutaway" && (
+          <BackdropCredit className={cx("absolute top-[136px] left-4 max-w-[15rem]", mode === "exterior" && panelOpen ? "lg:hidden" : "md:hidden")} />
+        )}
       </div>
 
       <p className="sr-only" aria-live="polite">

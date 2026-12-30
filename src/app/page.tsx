@@ -34,10 +34,10 @@ const chapters: Chapter[] = [
   { id: "manifesto", index: "02", label: "Manifesto", tone: "light" },
   { id: "portal", index: "03", label: "360° Tour", tone: "dark" },
   { id: "pause", index: "04", label: "Pause", tone: "dark" },
-  { id: "residences", index: "05", label: "Residences", tone: "light" },
+  { id: "residences", index: "05", label: "Residences", tone: "dark" },
   { id: "studio", index: "06", label: "Studio", tone: "light" },
   { id: "wellness", index: "07", label: "Wellness", tone: "dark" },
-  { id: "location", index: "08", label: "Location", tone: "light" },
+  { id: "location", index: "08", label: "Location", tone: "dark" },
   { id: "visit", index: "09", label: "Visit", tone: "dark" },
 ];
 
@@ -60,9 +60,11 @@ export default function Home() {
       <StudioShowcase />
       <WellnessBand />
       <LocationBand />
-      <Reveal className="-mt-12 bg-alabaster px-5 pb-24 md:-mt-20 md:px-10">
-        <PauseDivider className="mx-auto max-w-[1600px]" />
-      </Reveal>
+      <div data-tone="navy" className="bg-navy-deep">
+        <Reveal className="-mt-12 px-5 pb-20 md:-mt-20 md:px-10">
+          <PauseDivider className="mx-auto max-w-[1600px]" />
+        </Reveal>
+      </div>
       <ClosingBand />
     </>
   );

@@ -43,6 +43,34 @@ export function useScrolledPast(px: number): boolean {
   );
 }
 
+function subscribeScrollResize(onChange: () => void) {
+  window.addEventListener("scroll", onChange, { passive: true });
+  window.addEventListener("resize", onChange);
+  return () => {
+    window.removeEventListener("scroll", onChange);
+    window.removeEventListener("resize", onChange);
+  };
+}
+
+/** Whether the first band under the header's centre line (y = 36px) is marked data-tone="navy". */
+function headerOverDark(): boolean {
+  const stack = document.elementsFromPoint(Math.round(window.innerWidth / 2), 36);
+  for (const el of stack) {
+    if (el.closest(".site-header")) continue;
+    const band = el.closest("[data-tone]");
+    return band?.getAttribute("data-tone") === "navy";
+  }
+  return false;
+}
+
+/**
+ * True while the header floats over a dark band (any ancestor marked data-tone="navy"),
+ * so the frosted header can switch to navy instead of laying alabaster over it.
+ */
+export function useHeaderOverDark(): boolean {
+  return useSyncExternalStore(subscribeScrollResize, headerOverDark, () => false);
+}
+
 const noopSubscribe = () => () => {};
 
 /** Apple platforms show ⌘ for the palette shortcut; others show Ctrl. */

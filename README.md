@@ -21,7 +21,7 @@ That makes 18 homes.
 |---|---|
 | Framework | Next.js 16.5 (App Router, Turbopack, Cache Components, typed routes), React 19.3, TypeScript 5 |
 | Styling | Tailwind CSS 4.3 (`@theme inline` tokens in `src/app/globals.css`) |
-| 3D | three.js 0.188, @react-three/fiber 9, drei 10; procedural textures synthesised in a Web Worker |
+| 3D | three.js 0.188, @react-three/fiber 9, drei 10; local CC0 PBR textures and HDRIs (Poly Haven, `public/assets/3d/`), with procedural Web Worker textures as fallback; optional photoreal Render View from `src/lib/renders.ts` |
 | Motion | framer-motion 15, Lenis smooth scroll |
 | State | zustand 5 (persisted preferences, saved designs, comparison list) |
 | Other | jsPDF 4 (Studio dossier, loaded on demand), lucide-react icons |
@@ -32,7 +32,7 @@ Requires Node.js ≥ 20.9.
 
 | Route | What it is | Shareable state | Indexed |
 |---|---|---|---|
-| `/` | Landing page: hero, manifesto, interactive 24-hour view, exploded building, typologies, wellness, corridor map | — | yes |
+| `/` | Landing page: hero, ticker, interactive 24-hour view, manifesto, exploded-massing 360° portal, pause, residences gallery, Decor Studio before/after with sample boards, wellness, corridor map, closing | — | yes |
 | `/residences` | Typologies, filters, drafting bay (key plan and dimensioned unit plans), residence ledger, compare up to 3 | `?type=` `?level=` `?status=` `?unit=` | no |
 | `/explore` | 3D exterior, floor plates, Sky Villa cutaway, six-room 360° tour | `?level=` `?unit=` `?cutaway=` `?scene=` | no |
 | `/studio` | Live 3D decor customiser, indicative upgrade estimate, PDF dossier | `?room=` `?d=` (design code) | no |

@@ -21,6 +21,7 @@ uniform vec3 uGround;
 uniform vec3 uSunColor;
 uniform vec3 uSunDir;
 uniform float uSun;
+uniform float uHaze;
 uniform float uStars;
 varying vec3 vDir;
 
@@ -36,7 +37,10 @@ void main() {
   vec3 col = mix(uHorizon, uZenith, pow(clamp(h, 0.0, 1.0), 0.55));
   col = mix(col, uGround, smoothstep(0.0, -0.22, h));
   float s = max(dot(d, normalize(uSunDir)), 0.0);
-  col += uSunColor * (pow(s, 1400.0) * 6.0 + pow(s, 28.0) * 0.32 + pow(s, 4.0) * 0.1) * uSun;
+  // A true-size disc (about 1 degree, soft limb) that mist veils into a diffuse glow.
+  float disc = smoothstep(0.99994, 0.99998, s) * (1.0 - uHaze);
+  float glow = pow(s, 28.0) * 0.3 + pow(s, 4.0) * 0.1 + pow(s, 260.0) * 0.45 * uHaze;
+  col += uSunColor * (disc * 2.6 + glow) * uSun;
   if (uStars > 0.001) {
     vec3 cell = floor(d * 380.0);
     float star = step(0.9978, hash(cell)) * (0.5 + 0.5 * hash(cell + 7.0));
@@ -47,7 +51,10 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-/** Gradient sky with a soft sun and a twilight star field, driven by `liveMood`. Network-free. */
+/**
+ * Gradient sky with a true-size sun and a twilight star field, driven by `liveMood`.
+ * In thick mist (Dawn Mist) the disc dissolves into a soft glow. Network-free.
+ */
 export function SkyDome({ radius = 1500 }: { radius?: number }) {
   const matRef = useRef<THREE.ShaderMaterial>(null);
   const scope = useMoodScope();
@@ -62,6 +69,7 @@ export function SkyDome({ radius = 1500 }: { radius?: number }) {
     (u.uSunColor.value as THREE.Color).copy(liveMood.sunColor);
     (u.uSunDir.value as THREE.Vector3).copy(liveMood.sunDir);
     u.uSun.value = THREE.MathUtils.smoothstep(liveMood.sunDir.y, -0.08, 0.02);
+    u.uHaze.value = THREE.MathUtils.smoothstep(liveMood.fogDensity, 0.008, 0.016);
     u.uStars.value = liveMood.stars;
   });
 
@@ -82,6 +90,7 @@ export function SkyDome({ radius = 1500 }: { radius?: number }) {
           uSunColor: { value: new THREE.Color() },
           uSunDir: { value: new THREE.Vector3(0, 1, 0) },
           uSun: { value: 1 },
+          uHaze: { value: 0 },
           uStars: { value: 0 },
         }}
       />

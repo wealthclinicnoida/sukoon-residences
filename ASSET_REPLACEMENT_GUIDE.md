@@ -2,7 +2,7 @@
 
 **Sukoon Res(i)dences · Wellness Living · Narendra Nagar, Rishikesh**
 
-This guide lists everything on the site that is still a placeholder and how to replace it: photography, logo and favicon, the 3D backdrop, 360° photography, every demo dataset, the inquiry form's delivery, and the switches to flip at launch.
+This guide lists everything on the site that is still a placeholder and how to replace it: photography, logo and favicon, the 3D backdrop, 360° photography, the photoreal renders, every demo dataset, the inquiry form's delivery, and the switches to flip at launch.
 
 **Status at handoff (Phase 6, December 2026):**
 
@@ -10,6 +10,7 @@ This guide lists everything on the site that is still a placeholder and how to r
 - Every figure (areas, prices, statuses, distances, amenity specs) is indicative demo data.
 - The inquiry form runs in demo mode: it sends nothing.
 - Six of the seven routes are `noindex`.
+- Phase 7 adds empty slots for photoreal renders (§3c). Until files are supplied, `/explore` runs on the Live 3D model.
 
 Nothing here should be treated as client-approved until the client confirms it.
 
@@ -58,7 +59,7 @@ All files sit in `public/assets/photos/`.
 | 17 | `pillar-orchard-trail` | `pillar-orchard-trail.webp` | 4:5 | 1200 × 1500 | WebP | Home wellness band; `/wellness` pillar card and Daily Rhythm thumbnail | |
 | 18 | `tour-living-pavilion` | `tour-living-pavilion.webp` | 16:10 | 1280 × 800 | WebP | `/explore` 360° scene strip; full-screen WebGL fallback for that scene | Best taken from the same capture as §3b |
 | 19 | `tour-dining-atelier` | `tour-dining-atelier.webp` | 16:10 | 1280 × 800 | WebP | `/explore` 360° scene strip; full-screen WebGL fallback for that scene | Best taken from the same capture as §3b |
-| 20 | `tour-ridge-deck` | `tour-ridge-deck.webp` | 16:10 | 1280 × 800 | WebP | `/explore` 360° scene strip; full-screen WebGL fallback for that scene | Best taken from the same capture as §3b |
+| 20 | `tour-ridge-deck` | `tour-ridge-deck.webp` | 16:10 | 1280 × 800 | WebP | Home manifesto band (secondary image); `/explore` 360° scene strip; full-screen WebGL fallback for that scene | Best taken from the same capture as §3b |
 | 21 | `tour-master-sanctuary` | `tour-master-sanctuary.webp` | 16:10 | 1280 × 800 | WebP | `/explore` 360° scene strip; full-screen WebGL fallback for that scene | Best taken from the same capture as §3b |
 | 22 | `tour-spa-bath` | `tour-spa-bath.webp` | 16:10 | 1280 × 800 | WebP | `/explore` 360° scene strip; full-screen WebGL fallback for that scene | Best taken from the same capture as §3b |
 | 23 | `tour-meditation-alcove` | `tour-meditation-alcove.webp` | 16:10 | 1280 × 800 | WebP | `/explore` 360° scene strip; full-screen WebGL fallback for that scene | Best taken from the same capture as §3b |
@@ -79,10 +80,10 @@ All files sit in `public/assets/photos/`.
    - Find it with `grep -rni "representative" src`.
    - It appears in:
      - `TheView.tsx` (`PLACEHOLDER` and the "Representative" corner label)
-     - `Manifesto.tsx`
-     - `StudioShowcaseStage.tsx`
-     - `TypologyLedgerClient.tsx`
-     - `WellnessBand.tsx`
+     - `Manifesto.tsx` (the "Representative image" label and the secondary caption)
+     - `TypologyLedger.tsx` (the inventory note under the residences gallery)
+     - `StudioShowcase.tsx` (the before/after caption)
+     - `WellnessBand.tsx` (the band note)
      - `src/app/wellness/page.tsx` (three captions)
      - `src/app/location/page.tsx` (hero caption)
      - `src/app/residences/page.tsx` (notes)
@@ -96,6 +97,7 @@ All files sit in `public/assets/photos/`.
 | Asset | Where it lives | Used by | Replace with |
 |---|---|---|---|
 | Gold crest | `public/assets/logo-placeholder-gold.png` → `logo.gold` in `src/lib/assets.ts` | Footer crest (`SiteFooter.tsx`); cover of the Studio PDF dossier (`src/components/studio/dossier.ts`, drawn via canvas) | Client's gold SVG master |
+| Preloader crest (derived) | `public/assets/intro/crest-gold.webp`, `public/assets/intro/crest-draw.webp`, `src/components/shell/preloader-geometry.ts` → `introCrest` in `src/lib/assets.ts` | The first-visit overture (`Preloader.tsx` and its WebGL engine; the CSS reveal uses `crest-gold.webp` too) | Regenerate from the gold crest (see below). Do not edit these by hand |
 | Navy logo | `public/assets/logo-placeholder.png` → `logo.navy` | Not rendered today. Kept for light grounds | Client's navy SVG master |
 | Header and menu wordmark | `src/components/brand/Wordmark.tsx` | Typeset SUKOON / RES(I)DENCES in Montserrat (`SiteHeader.tsx`) | Optional: the drawn SVG lockup |
 | Favicon | `src/app/favicon.ico` (16/32/48), `src/app/icon.svg`, `src/app/apple-icon.png` (180 × 180) | Browser tabs, bookmarks, home screens | Client's favicon mark, same file names |
@@ -110,7 +112,15 @@ Both logo PNGs are raster cuts from `Sukoon Branding.pdf`. The favicon set is a 
    - Set each `width`/`height` to the SVG's proportions.
    - Set `placeholder: false` and update `note`.
 3. `next/image` serves `.svg` files as they are (it skips optimisation for SVG automatically). No config change is needed.
-4. **Brand rule:** the `#EDB752` gold crest appears only on navy grounds, in the footer and on the dossier cover. Never use it elsewhere on the site.
+4. **Brand rule:** the `#EDB752` gold crest appears only on navy grounds: in the footer, on the dossier cover and in the preloader (an approved exception). In the preloader the gold is limited to the crest and its hairlines. Never use it elsewhere on the site, and never as a fill for buttons or flat UI.
+
+**Preloader crest:** the overture never reads the PNG directly. It uses three files derived from it: a 1024 × 1024 WebP of the crest, a draw-order map for the reveal, and the measured geometry of the type and medallions. When the gold crest changes, regenerate them (Python with Pillow, no other packages):
+
+```bash
+python scripts/build-intro-crest.py
+```
+
+The script reads `public/assets/logo-placeholder-gold.png`. If the client's master arrives as SVG, first export it to a transparent PNG at about 1200 px wide and point the script's `SRC` at that file. Then check the overture with `http://localhost:3000/?preloader=1`, which always replays it.
 
 **Favicon:**
 
@@ -120,11 +130,11 @@ Both logo PNGs are raster cuts from `Sukoon Branding.pdf`. The favicon set is a 
 
 ---
 
-## 3. 360° tour and valley backdrop
+## 3. 360° tour, valley backdrop and photoreal renders
 
 ### 3a. Valley panorama (the backdrop behind every 3D scene)
 
-**Where it shows:** wrapped on a cylinder behind the procedural ridges (`src/components/three/HimalayanRidges.tsx` → `ValleyPanorama.tsx`). That covers the `/explore` exterior, the cutaway, the views out of the tour windows, and the `/studio` windows.
+**Where it shows:** wrapped on a cylinder behind the procedural ridges (`src/components/three/HimalayanRidges.tsx` → `ValleyPanorama.tsx`). That covers the `/explore` exterior (Live 3D), the views out of the tour windows, and the `/studio` windows. Since Phase 7 the cutaway stands on a studio backdrop and no longer shows it.
 
 **Current files:**
 
@@ -158,7 +168,7 @@ Both show Ranikhet, not the plot.
    - Client-owned image:
      - Delete `valleyPanorama.credit`.
      - Delete the `seen.set(valleyPanorama.credit.url, …)` line in `photoCredits()`.
-     - Remove `<BackdropCredit/>` from `ExploreApp.tsx` (3 places), `TourHud.tsx` and `StudioApp.tsx`.
+     - Remove `<BackdropCredit/>` from `ExploreApp.tsx` (2 places), `TourHud.tsx` and `StudioApp.tsx`.
 
 ### 3b. Real 360° photography for the six tour rooms
 
@@ -184,6 +194,65 @@ Shoot each room from the scene's `eye` position. Plan space is in metres from th
 5. **Replace** the matching `tour-*` thumbnail (§1) with a still from the same capture.
 
 The Decor Studio (`/studio`) keeps its volumetric rooms. Real photos do not affect it.
+
+### 3c. Photoreal renders (Render View on `/explore`)
+
+Offline renders (V-Ray, Corona, D5, Unreal and so on) go in `public/assets/renders/` and are registered in [`src/lib/renders.ts`](src/lib/renders.ts). Every slot ships as `src: undefined`. An empty slot changes nothing: its view runs on the Live 3D model as before.
+
+**How a render switches on:**
+
+1. Save the file in `public/assets/renders/` under the name in the table below.
+2. In `src/lib/renders.ts`, set that slot's `src`, for example `dawnMist: { ...exterior("dawn, in valley mist"), src: "/assets/renders/exterior-dawn-mist.webp" }`. If the file is not exactly the documented size, also set `width` and `height` to its real pixel size.
+3. Reload `/explore`. Views with a render now open on it by default. A hairline **Render / Live 3D** toggle appears beside the view tabs. The 360° tour is always Live 3D.
+
+If a file fails to load, that view quietly falls back to Live 3D, so there is never a broken image.
+
+**File specifications.** All files are WebP at quality 82–88, sRGB, with no baked-in text or logos.
+
+| Slot (`renders.ts`) | File name | Aspect, pixels | Camera | Content |
+|---|---|---|---|---|
+| `exterior.dawnMist` | `exterior-dawn-mist.webp` | 16:9, 2560 × 1440 | Exterior camera | Sun low in the east (azimuth 95°, 6° up), valley mist, soft 2700 K light |
+| `exterior.highSun` | `exterior-high-sun.webp` | 16:9, 2560 × 1440 | Exterior camera | Midday sun from the south (180°, 62° up), clear 4000 K light, crisp shadows, no interior glow |
+| `exterior.goldenHour` | `exterior-golden-hour.webp` | 16:9, 2560 × 1440 | Exterior camera | Low western sun (282°, 7° up), warm 2400 K grazing light |
+| `exterior.twilight` | `exterior-twilight.webp` | 16:9, 2560 × 1440 | Exterior camera | Blue hour after sunset (sun 8° below the horizon), warm-white interiors lit, pool and downlights on |
+| `cutaway.lower` | `cutaway-sky-villa-lower.webp` | 4:3, 2400 × 1800 | Cutaway camera, main level | Sky Villa main level, with the mezzanine and roof lifted away |
+| `cutaway.upper` | `cutaway-sky-villa-upper.webp` | 4:3, 2400 × 1800 | Cutaway camera, mezzanine | Mezzanine loft with the roof lifted away; the double-height Living Pavilion stays open below |
+| `studioRooms.<room>.base` | `studio-<room>.webp` | 16:9, 2560 × 1440 | Studio "hero" view of the room | Show-residence finishes (optional, see below) |
+| `studioRooms.<room>.moods.<time>` | `studio-<room>-<morning\|afternoon\|sunset\|night>.webp` | 16:9, 2560 × 1440 | Same camera as `base` | One file per Studio time of day (optional) |
+
+`<room>` is one of `living-pavilion`, `master-suite`, `dining-kitchen` or `wellness-deck`.
+
+**Exterior camera** (`EXTERIOR_RENDER_CAMERA`). All four moods must use exactly the same camera, so the crossfade between them only changes the light:
+
+- 16:9 frame, vertical field of view 38°, horizontal 62.9°. That equals a 29.4 mm lens on a 36 mm-wide film back with horizontal fit.
+- Aimed at the building centre: x 0, y 11 m, z −3 m. The model is centred on the floor-plate centre at B2 slab level; +x is east, +z is south, so the valley lies to −z.
+- Positioned 92 m from that target, on bearing 330° (north-north-west, the valley side), 8° above the horizon. That puts the camera at about x −45.5, y 23.8, z −81.9 m.
+- This is the Live 3D opening shot (`exteriorHomeShot` in `src/data/tours.ts`), so a frame grab of `/explore` is a usable composition reference.
+
+**Cutaway camera** (`CUTAWAY_RENDER_CAMERA`):
+
+- 4:3 frame, vertical field of view 28°, horizontal 36.8°. That equals a 54.1 mm lens on a 36 mm-wide film back with horizontal fit.
+- Aimed at the centre of the cut floor: plan x 8.5 m, y 7 m, at that floor's level (main level 0 m, mezzanine 3.4 m).
+- Positioned 46 m away, on bearing 160° (south-south-east), 50° above the horizon.
+- Leave about 10% of the frame clear of the model on every side, on a soft slate-to-alabaster backdrop. Suggested colours: top #8E9BAA, horizon #EEEAE2, floor #E4DFD5, with a soft contact shadow. The page feathers the outer 7% into a matching gradient.
+
+**Floor outlines and room markers.** The defaults in `renders.ts` were computed by projecting the Live 3D model through those two cameras:
+
+- `exteriorFloorRegions`: one outline per level, B2 to F5.
+- `cutawayRoomHotspots`: Living Pavilion, Dining & Culinary Atelier and Ridge Deck on the main level; Master Sanctuary, Spa Bathroom and Meditation Alcove on the mezzanine.
+
+All points are `[x, y]` normalized to the image (0–1 from the top-left corner). A render shot from the documented camera lines up as is. To calibrate a render framed differently:
+
+1. Run `npm run dev` and open `/explore?calibrate` (or `/explore?cutaway=sky-villa-lower&calibrate`). This works in development only.
+2. Every outline is drawn, and the pointer's normalized coordinates show in the bottom-right corner.
+3. Trace each slab's visible edge (or each room's centre) and paste the points into `renders.ts`.
+
+**Behaviour once supplied:**
+
+- **Exterior:** hovering or focusing a floor lights it in translucent bronze and shows a glass card, for example "Floor 05 · Sky Villas — Click to explore". Choosing a residence floor opens its floor plate and pushes the frame in on that floor. B1 and B2 open their hotspot card, as in the level rail. The four moods crossfade with the Light switcher. If a mood has no render, the nearest supplied mood is shown, with a small "Render shown at …" note.
+- **Cutaway:** each room with a 360° scene gets a marker. Its card links to the Decor Studio where the plan maps the room. Choosing a marker pushes into the room and opens `/explore?scene=<room>`.
+- **Both:** gentle pointer parallax and a very slow ambient zoom, both off under reduced motion. Keyboard: Tab walks the floors or rooms, Enter opens one, Escape lets go.
+- **`studioRooms`** is registered for later use. The live `/studio` customizer does not show these renders yet: a still image cannot follow live finish changes. `studioRoomRender()` in `renders.ts` is the lookup for when they are wired in.
 
 ---
 

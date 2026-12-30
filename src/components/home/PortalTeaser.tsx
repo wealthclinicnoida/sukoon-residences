@@ -9,6 +9,7 @@ import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEv
 import { useMediaQuery, usePrefersReducedMotion } from "@/lib/hooks";
 import { easeArchitectural } from "@/lib/tokens";
 import { cx } from "@/lib/cx";
+import { MASSING_SKY } from "./massing-sky";
 import type { MassingControl, MassingData, PortalHotspot } from "./PortalMassing";
 
 // WebGL is client-only and heavy: load the chunk only when the frame nears the viewport.
@@ -66,12 +67,13 @@ function levelsFor(key: string | null, strip: readonly PortalStripItem[], legend
  */
 export function PortalTeaser({ massing, hotspots, legend, strip, poster }: PortalTeaserProps) {
   const frameRef = useRef<HTMLDivElement>(null);
-  const controlRef = useRef<MassingControl>({ explode: 0, nudge: 0, focus: null, yaw: 0, steered: false, wake: () => {} });
+  const controlRef = useRef<MassingControl>({ explode: 0, nudge: 0, focus: null, yaw: 0, steered: false, dusk: 0, wake: () => {} });
   const drag = useRef<{ id: number; x: number; yaw: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
   const [near, setNear] = useState(false);
   const [ready, setReady] = useState(false);
   const [exploded, setExploded] = useState(false);
+  const [dusk, setDusk] = useState(false);
   const [chosen, setChosen] = useState(false);
   const [steered, setSteered] = useState(false);
   const [hover, setHover] = useState<string | null>(null);
@@ -109,6 +111,12 @@ export function PortalTeaser({ massing, hotspots, legend, strip, poster }: Porta
     c.explode = exploded ? 1 : 0;
     c.wake();
   }, [exploded]);
+
+  useEffect(() => {
+    const c = controlRef.current;
+    c.dusk = dusk ? 1 : 0;
+    c.wake();
+  }, [dusk]);
 
   // Desktop hint: the stack eases open a little as the frame crosses the viewport.
   const { scrollYProgress } = useScroll({ target: frameRef, offset: ["start end", "end start"] });
@@ -183,11 +191,18 @@ export function PortalTeaser({ massing, hotspots, legend, strip, poster }: Porta
     if (e.pointerType === "mouse") setHover(null);
   };
 
+  const focusStrip = strip.find((x) => x.key === focusKey);
+  const focusLegend = legend.find((x) => `hs:${x.id}` === focusKey);
+  const caption = focusStrip ? `${focusStrip.label} · ${focusStrip.detail}` : focusLegend ? `${String(focusLegend.index).padStart(2, "0")} · ${focusLegend.label}` : null;
+
   return (
     <div>
       <div
         ref={frameRef}
-        className={cx("relative aspect-[4/3] w-full touch-pan-y overflow-hidden border border-hairline-dark bg-navy-panel select-none md:aspect-[16/11]", ready && "cursor-grab active:cursor-grabbing")}
+        className={cx(
+          "relative aspect-[4/5] w-full touch-pan-y overflow-hidden border border-hairline-dark bg-navy-panel select-none sm:aspect-[4/3] md:aspect-[16/9] xl:aspect-[2/1]",
+          ready && "cursor-grab active:cursor-grabbing",
+        )}
         data-cursor={ready ? "drag" : undefined}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -195,33 +210,38 @@ export function PortalTeaser({ massing, hotspots, legend, strip, poster }: Porta
         onPointerCancel={onPointerEnd}
         onClickCapture={onClickCapture}
       >
-        <div aria-hidden={ready} className={cx("absolute inset-0 transition-opacity duration-1000 ease-architectural", ready && "opacity-0")}>
+        {/* Sky behind the transparent canvas: overcast day, or dusk over the ridge. */}
+        <div aria-hidden="true" className={cx("absolute inset-0 transition-opacity duration-1000", !ready && "opacity-0")}>
+          <div className="absolute inset-0" style={{ backgroundImage: MASSING_SKY.day.backdrop }} />
+          <div className={cx("absolute inset-0 transition-opacity duration-[1600ms] ease-architectural", !dusk && "opacity-0")} style={{ backgroundImage: MASSING_SKY.dusk.backdrop }} />
+        </div>
+        <div aria-hidden={ready} className={cx("absolute inset-0 transition-opacity duration-1000 ease-architectural", ready && "pointer-events-none opacity-0")}>
           {poster}
         </div>
         {near && <PortalMassing massing={massing} hotspots={hotspots} onReady={setReady} controlRef={controlRef} />}
 
         <AnimatePresence>
           {ready && (
-            <motion.div key="controls" className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-3 p-3 md:p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.8, ease: easeArchitectural }}>
-              <div role="group" aria-label="Model view" className="pointer-events-auto flex border border-hairline-dark bg-navy-deep/75 backdrop-blur-sm">
-                {(["Assembled", "Exploded"] as const).map((label) => {
-                  const on = exploded === (label === "Exploded");
-                  return (
-                    <button key={label} type="button" aria-pressed={on} onClick={() => choose(label === "Exploded")} className={cx("spec relative px-3 py-2 text-[10px] uppercase tracking-[0.18em] transition-colors duration-500", on ? "text-alabaster" : "text-stone-muted hover:text-alabaster")}>
-                      {on && <motion.span layoutId="portal-explode-indicator" aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] bg-bronze" transition={{ duration: 0.6, ease: easeArchitectural }} />}
-                      {label}
-                    </button>
-                  );
-                })}
+            <motion.div
+              key="controls"
+              className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-wrap items-start justify-between gap-2 p-3 md:p-5"
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.8, ease: easeArchitectural }}
+            >
+              <div className="flex flex-wrap gap-2">
+                <Toggle label="Model view" options={["Assembled", "Exploded"]} value={exploded ? 1 : 0} onChange={(i) => choose(i === 1)} layoutId="portal-explode-indicator" />
+                <Toggle label="Light" options={["Day", "Dusk"]} value={dusk ? 1 : 0} onChange={(i) => setDusk(i === 1)} layoutId="portal-light-indicator" />
               </div>
-              <div role="group" aria-label="Orbit the model (arrow keys rotate)" onKeyDown={onToolbarKey} className="pointer-events-auto flex border border-hairline-dark bg-navy-deep/75 backdrop-blur-sm">
-                <button type="button" aria-label="Rotate left" onClick={() => orbit(controlRef.current.yaw - YAW_STEP)} className="grid size-8 place-items-center text-stone-muted transition-colors hover:text-alabaster">
+              <div role="group" aria-label="Orbit the model (arrow keys rotate)" onKeyDown={onToolbarKey} className="pointer-events-auto flex border border-alabaster/15 bg-navy-deep/70 backdrop-blur-md">
+                <button type="button" aria-label="Rotate left" onClick={() => orbit(controlRef.current.yaw - YAW_STEP)} className="grid size-9 place-items-center text-alabaster/70 transition-colors hover:text-alabaster">
                   <RotateCcw className="size-3.5" strokeWidth={1.25} aria-hidden="true" />
                 </button>
-                <button type="button" aria-label="Rotate right" onClick={() => orbit(controlRef.current.yaw + YAW_STEP)} className="grid size-8 place-items-center border-l border-hairline-dark text-stone-muted transition-colors hover:text-alabaster">
+                <button type="button" aria-label="Rotate right" onClick={() => orbit(controlRef.current.yaw + YAW_STEP)} className="grid size-9 place-items-center border-l border-alabaster/15 text-alabaster/70 transition-colors hover:text-alabaster">
                   <RotateCw className="size-3.5" strokeWidth={1.25} aria-hidden="true" />
                 </button>
-                <button type="button" onClick={resetView} disabled={!steered} className="spec border-l border-hairline-dark px-3 text-[10px] uppercase tracking-[0.18em] text-stone-muted transition-colors enabled:hover:text-alabaster disabled:opacity-40">
+                <button type="button" onClick={resetView} disabled={!steered} className="spec border-l border-alabaster/15 px-3 text-[10px] uppercase tracking-[0.18em] text-alabaster/70 transition-colors enabled:hover:text-alabaster disabled:opacity-40">
                   Reset
                 </button>
               </div>
@@ -229,15 +249,16 @@ export function PortalTeaser({ massing, hotspots, legend, strip, poster }: Porta
           )}
         </AnimatePresence>
 
-        <div className="absolute inset-x-0 bottom-0 z-10 flex min-h-11 items-center justify-between gap-4 border-t border-hairline-dark bg-navy-deep/75 px-4 py-2 backdrop-blur-sm">
+        {/* Level sync strip: B2 · B1 · F1–F4 · F5, with a live caption of what is lit. */}
+        <div className="absolute inset-x-3 bottom-3 z-10 flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-1 border border-alabaster/15 bg-navy-deep/70 px-3 py-1.5 backdrop-blur-md md:inset-x-5 md:bottom-5 md:px-4">
           {ready ? (
             <div role="group" aria-label="Highlight a level" className="flex items-center">
               {strip.map((s, i) => {
-                const on = focusKey === s.key;
+                const on = focusKey === s.key || (!!focusLegend && s.levels.includes(focusLegend.level));
                 return (
                   <Fragment key={s.key}>
                     {i > 0 && (
-                      <span aria-hidden="true" className="spec px-0.5 text-[10px] text-stone-muted/50">
+                      <span aria-hidden="true" className="spec px-0.5 text-[10px] text-bronze/60">
                         ·
                       </span>
                     )}
@@ -251,10 +272,10 @@ export function PortalTeaser({ massing, hotspots, legend, strip, poster }: Porta
                       onFocus={() => setHover(s.key)}
                       onBlur={() => setHover(null)}
                       onClick={() => setPinned((p) => (p === s.key ? null : s.key))}
-                      className={cx("spec relative px-1.5 py-1.5 text-[10px] uppercase tracking-[0.18em] transition-colors duration-500", on ? "text-bronze" : "text-stone-muted hover:text-alabaster")}
+                      className={cx("spec relative px-2 py-2 text-[11px] uppercase tracking-[0.18em] transition-colors duration-500", on ? "text-bronze" : "text-alabaster/75 hover:text-alabaster")}
                     >
                       {s.label}
-                      {pinned === s.key && <span aria-hidden="true" className="absolute inset-x-1.5 bottom-0.5 h-px bg-bronze" />}
+                      <span aria-hidden="true" className={cx("absolute inset-x-2 bottom-1 h-px origin-left bg-bronze transition-transform duration-500 ease-architectural", on || pinned === s.key ? "scale-x-100" : "scale-x-0")} />
                     </button>
                   </Fragment>
                 );
@@ -263,29 +284,51 @@ export function PortalTeaser({ massing, hotspots, legend, strip, poster }: Porta
           ) : (
             <span className="spec text-[10px] uppercase tracking-[0.2em] text-stone-muted">Massing study · North-west elevation</span>
           )}
-          <span aria-hidden="true" className="spec text-right text-[10px] uppercase tracking-[0.2em] text-stone-muted max-sm:hidden">
-            {ready ? "Live model · Drag to orbit" : "Elevation"}
+          <span aria-live="polite" className="spec min-w-0 truncate text-right text-[10px] uppercase tracking-[0.2em] text-alabaster/60 max-sm:hidden">
+            {ready ? (caption ?? "Live model · Drag to orbit") : "Elevation"}
           </span>
         </div>
       </div>
 
-      <ol className="mt-6 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3" aria-label="Tour hotspots">
+      {/* The six tour hotspots, as a hairline bar under the frame. */}
+      <ol className="grid grid-cols-2 border-l border-hairline-dark sm:grid-cols-3 lg:grid-cols-6" aria-label="Tour hotspots">
         {legend.map((h) => {
           const lit = !!focusLevels?.includes(h.level);
           const key = `hs:${h.id}`;
           return (
-            <li key={h.id} className={cx("border-b transition-colors duration-500", lit ? "border-bronze/60" : "border-hairline-dark")}>
-              <Link href={h.href} className="group flex items-baseline gap-4 py-3.5" data-cursor="360" onPointerEnter={hoverOn(key)} onPointerLeave={hoverOff} onFocus={() => setHover(key)} onBlur={() => setHover(null)}>
+            <li key={h.id} className="relative border-r border-b border-hairline-dark">
+              <span aria-hidden="true" className={cx("absolute inset-x-0 top-0 h-[2px] origin-left bg-bronze transition-transform duration-700 ease-architectural", lit ? "scale-x-100" : "scale-x-0")} />
+              <Link href={h.href} className="group flex h-full flex-col gap-2 px-4 py-4 md:py-5" data-cursor="360" onPointerEnter={hoverOn(key)} onPointerLeave={hoverOff} onFocus={() => setHover(key)} onBlur={() => setHover(null)}>
                 <span className="spec text-[11px] text-bronze">{String(h.index).padStart(2, "0")}</span>
-                <span className="min-w-0">
-                  <span className={cx("block text-sm transition-colors duration-500 group-hover:text-bronze", lit && "text-bronze")}>{h.label}</span>
-                  <span className="mt-0.5 block truncate text-xs text-stone-muted">{h.caption}</span>
-                </span>
+                <span className={cx("block text-sm leading-snug transition-colors duration-500 group-hover:text-bronze", lit && "text-bronze")}>{h.label}</span>
+                <span className="line-clamp-2 text-xs leading-relaxed text-stone-muted">{h.caption}</span>
               </Link>
             </li>
           );
         })}
       </ol>
+    </div>
+  );
+}
+
+function Toggle({ label, options, value, onChange, layoutId }: { label: string; options: readonly [string, string]; value: number; onChange: (i: number) => void; layoutId: string }) {
+  return (
+    <div role="group" aria-label={label} className="pointer-events-auto flex border border-alabaster/15 bg-navy-deep/70 backdrop-blur-md">
+      {options.map((option, i) => {
+        const on = value === i;
+        return (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(i)}
+            className={cx("spec relative px-3 py-2.5 text-[10px] uppercase tracking-[0.18em] transition-colors duration-500", on ? "text-alabaster" : "text-alabaster/55 hover:text-alabaster")}
+          >
+            {on && <motion.span layoutId={layoutId} aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px] bg-bronze" transition={{ duration: 0.6, ease: easeArchitectural }} />}
+            {option}
+          </button>
+        );
+      })}
     </div>
   );
 }

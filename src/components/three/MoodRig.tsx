@@ -92,6 +92,7 @@ export function MoodRig({ mood, fogScale = 0.35, shadowCentre = [0, 0, 0], shado
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.04}
+        shadow-radius={3}
         shadow-camera-left={-shadowExtent}
         shadow-camera-right={shadowExtent}
         shadow-camera-top={shadowExtent}

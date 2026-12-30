@@ -64,15 +64,15 @@ export const LICENCE_URL: Record<PhotoCredit["license"], string> = {
 };
 
 const SHIVALIKS = wc("Timothy A. Gonsalves", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Shivaliks_Himalayas_Aerial_Dehaze_Himachal_Feb20_R16_02827.jpg");
-const FIREPLACE = "https://unsplash.com/photos/lNai4YWMFMc";
+const LIVING_ROOM = "https://unsplash.com/photos/modern-living-room-with-large-windows-overlooking-garden-BOYGjCdPx9o";
 const P = "/assets/photos";
 
 const slots = [
   { id: "hero", label: "Hero", alt: "Layered Shivalik ridges in morning haze, the snow line of the Great Himalaya beyond", aspect: 16 / 9, recommended: "3840 × 2160 .webp (hero render or drone still)", src: `${P}/hero.webp`, credit: SHIVALIKS, plate: { kind: "ridge", palette: DAWN, light: { x: 0.72, y: 0.3 }, mist: 0.7, seed: 11 } },
-  { id: "manifesto", label: "Manifesto", alt: "A Himalayan house of stacked timber and stone beneath snow peaks", aspect: 4 / 5, recommended: "1600 × 2000 .webp (architectural detail)", src: `${P}/manifesto.webp`, credit: wc("UnpetitproleX", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Traditional_Kinnauri_house,_Sangla,_Himachal_Pradesh,_India.jpg"), plate: { kind: "forest", palette: FOREST, light: { x: 0.3, y: 0.2 }, mist: 0.4, seed: 23 } },
+  { id: "manifesto", label: "Manifesto", alt: "A timber-lined glass pavilion under a deep roof overhang, opening onto a wooded slope", aspect: 4 / 5, recommended: "1600 × 2000 .webp (architectural detail)", src: `${P}/manifesto.webp`, credit: u("Johannes Sejer", "https://unsplash.com/photos/modern-house-with-large-windows-overlooking-forest-lHq7CTK3t6U"), plate: { kind: "forest", palette: FOREST, light: { x: 0.3, y: 0.2 }, mist: 0.4, seed: 23 } },
   { id: "pause-courtyard", label: "Pause band", alt: "An infinity pool's still edge meeting a green valley and a far mountain wall", aspect: 21 / 9, recommended: "3840 × 1646 .webp (courtyard or water still)", src: `${P}/pause-courtyard.webp`, credit: u("Andreas Conrad", "https://unsplash.com/photos/infinity-pool-overlooking-the-dolomites-pCZSCG60oYQ"), plate: { kind: "water", palette: GOLD, light: { x: 0.5, y: 0.25 }, mist: 0.5, seed: 37 } },
-  { id: "studio-before", label: "Studio before", alt: "A sunlit living room by a stone fireplace, graded in the Japandi Teak mood", aspect: 16 / 10, recommended: "2400 × 1500 .webp (interior render)", src: `${P}/studio-before.webp`, credit: u("Clay Banks", FIREPLACE, "Tone-graded (Japandi Teak Mood)"), plate: { kind: "interior", palette: ["#E7DFD0", "#CDB89A", "#B48C5F", "#7A6048", "#3F3328"], light: { x: 0.2, y: 0.3 }, floor: "planks", seed: 41 } },
-  { id: "studio-after", label: "Studio after", alt: "The same living room, same camera, graded in the Wabi-Sabi Travertine mood", aspect: 16 / 10, recommended: "2400 × 1500 .webp (interior render, same camera)", src: `${P}/studio-after.webp`, credit: u("Clay Banks", FIREPLACE, "Tone-graded (Wabi-Sabi Travertine Mood)"), plate: { kind: "interior", palette: ["#EFE7DA", "#D8C9AF", "#C2A68E", "#B07B5B", "#5E4A3C"], light: { x: 0.2, y: 0.3 }, floor: "slabs", seed: 41 } },
+  { id: "studio-before", label: "Studio before", alt: "A calm living room of oak-framed glass, linen and walnut, graded in the Japandi Teak mood", aspect: 16 / 10, recommended: "2400 × 1500 .webp (interior render)", src: `${P}/studio-before.webp`, credit: u("Clay Banks", LIVING_ROOM, "Tone-graded (Japandi Teak Mood)"), plate: { kind: "interior", palette: ["#E7DFD0", "#CDB89A", "#B48C5F", "#7A6048", "#3F3328"], light: { x: 0.2, y: 0.3 }, floor: "planks", seed: 41 } },
+  { id: "studio-after", label: "Studio after", alt: "The same living room, same camera, graded in the Wabi-Sabi Travertine mood", aspect: 16 / 10, recommended: "2400 × 1500 .webp (interior render, same camera)", src: `${P}/studio-after.webp`, credit: u("Clay Banks", LIVING_ROOM, "Tone-graded (Wabi-Sabi Travertine Mood)"), plate: { kind: "interior", palette: ["#EFE7DA", "#D8C9AF", "#C2A68E", "#B07B5B", "#5E4A3C"], light: { x: 0.2, y: 0.3 }, floor: "slabs", seed: 41 } },
   { id: "closing", label: "Closing band", alt: "Mountain flanks dissolving into cloud at dusk", aspect: 16 / 9, recommended: "3840 × 2160 .webp", src: `${P}/closing.webp`, credit: u("Santanu Deb", "https://unsplash.com/photos/dark-mountain-peaks-shrouded-in-mist-and-clouds-5VKZ7ncEU48"), plate: { kind: "ridge", palette: NAVY, light: { x: 0.5, y: 0.6 }, mist: 0.5, seed: 53 } },
   { id: "og-default", label: "Open Graph", alt: "Layered Himalayan foothills in morning haze", aspect: 1200 / 630, recommended: "1200 × 630 .jpg", src: `${P}/og-default.jpg`, credit: SHIVALIKS, plate: { kind: "ridge", palette: DAWN, light: { x: 0.7, y: 0.35 }, mist: 0.6, seed: 61 } },
 
@@ -147,4 +147,14 @@ export const logo = {
   gold: { src: "/assets/logo-placeholder-gold.png", width: 1200, height: 1069, alt: "Sukoon Residences" },
   placeholder: true,
   note: "Raster cut from Sukoon Branding.pdf. Replace with the client's SVG master.",
+} as const;
+
+/**
+ * The preloader's crest textures, generated from `logo.gold` by scripts/build-intro-crest.py
+ * (re-run it when the crest changes): the crest itself (alpha pixel-identical, colour WebP q92)
+ * and the draw-time map the reveal shader lights the lotus medallions by.
+ */
+export const introCrest = {
+  crest: "/assets/intro/crest-gold.webp",
+  draw: "/assets/intro/crest-draw.webp",
 } as const;

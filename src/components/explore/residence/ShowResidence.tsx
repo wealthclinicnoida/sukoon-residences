@@ -11,6 +11,7 @@ import { customMaterial, presetMaterial } from "@/components/three/materials";
 import { liveMoodFor } from "@/components/three/mood";
 import { useMoodScope } from "@/components/three/mood-context";
 import { CeilingFeature } from "./CeilingFeature";
+import { BEDSIDE_Z } from "./Fixtures";
 import { LowerFurnishings, UpperFurnishings } from "./Furnishings";
 import {
   LOWER_CEILING_Y,
@@ -96,9 +97,17 @@ function SolidRun({ wall, s, e, b, t, materials }: { wall: WallSpec; s: number; 
   return <mesh position={position} geometry={geometry} material={materials} castShadow receiveShadow />;
 }
 
+/** The cut top of a wall in the cutaway: a clean, matte alabaster cap, as on an architect's model. */
+const wallCap = () => customMaterial("wall-cap", () => new THREE.MeshStandardMaterial({ color: "#EEE9DF", roughness: 0.95 }));
+
 function Wall({ wall, cut, finishes }: { wall: WallSpec; cut: number | null; finishes?: FinishOverrides }) {
   const pieces = wallPieces(wall, cut);
-  const materials = useMemo(() => sideMaterials(wall, finishes), [wall, finishes]);
+  const materials = useMemo(() => {
+    const sides = sideMaterials(wall, finishes);
+    // BoxGeometry face 2 is +y: the cut face.
+    if (cut !== null) sides[2] = wallCap();
+    return sides;
+  }, [wall, finishes, cut]);
   if (wall.kind === "glazing" || wall.kind === "balustrade" || wall.kind === "low-glass") {
     return (
       <group>
@@ -253,6 +262,8 @@ const LAMPS: Record<CutawayLevelId, LampSpec[]> = {
     { p: [15.3, UPPER_FLOOR_Y + 2.8, 8.4], base: 0.7, gain: 5, distance: 7 },
     { p: [2.4, UPPER_FLOOR_Y + 2.4, 12.4], base: 0.5, gain: 4, distance: 6 },
     { p: [3.8, UPPER_FLOOR_Y + 1.4, 13.4], base: 0.3, gain: 1.4, distance: 2.4 },
+    // Bedside lamps: warm pools on the walnut tables and the fluted wall.
+    ...BEDSIDE_Z.map((z): LampSpec => ({ p: [8.45, UPPER_FLOOR_Y + 0.8, z + 0.25], base: 0.45, gain: 2.2, distance: 2.8 })),
   ],
 };
 

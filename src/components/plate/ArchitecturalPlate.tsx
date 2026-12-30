@@ -21,11 +21,13 @@ interface PlateProps {
   priority?: boolean;
   /** Decorative plates are hidden from assistive technology. */
   decorative?: boolean;
+  /** CSS object-position for the photograph (default centre). */
+  objectPosition?: string;
 }
 
 const W = 1600;
 
-export function ArchitecturalPlate({ slot, className, fill, sizes = "100vw", priority, decorative }: PlateProps) {
+export function ArchitecturalPlate({ slot, className, fill, sizes = "100vw", priority, decorative, objectPosition }: PlateProps) {
   const asset = getAsset(slot);
   // Unique per instance: routes hidden by <Activity> stay in the DOM, so gradient ids must never collide.
   const id = `pl${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -35,7 +37,7 @@ export function ArchitecturalPlate({ slot, className, fill, sizes = "100vw", pri
   if (asset.src) {
     return (
       <div className={box} style={style}>
-        <Image src={asset.src} alt={decorative ? "" : asset.alt} fill sizes={sizes} priority={priority} className="object-cover" />
+        <Image src={asset.src} alt={decorative ? "" : asset.alt} fill sizes={sizes} priority={priority} className="object-cover" style={objectPosition ? { objectPosition } : undefined} />
       </div>
     );
   }

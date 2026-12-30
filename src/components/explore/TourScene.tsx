@@ -1,6 +1,5 @@
 "use client";
 
-import { Html } from "@react-three/drei";
 import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { ArrowUpRight, Plus } from "lucide-react";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef } from "react";
@@ -14,6 +13,7 @@ import { HimalayanRidges } from "@/components/three/HimalayanRidges";
 import { MoodRig } from "@/components/three/MoodRig";
 import { ProceduralEnvironment } from "@/components/three/ProceduralEnvironment";
 import { SkyDome } from "@/components/three/SkyDome";
+import { SceneHtml } from "@/components/three/SceneHtml";
 import { useExploreStore } from "./explore-store";
 import { floorY } from "./residence/layout";
 import { ShowResidence } from "./residence/ShowResidence";
@@ -329,18 +329,18 @@ function Markers({ scene, onPortal }: { scene: TourSceneData; onPortal: (p: Scen
       {scene.portals.map((p) => {
         const h = p.kind === "stair" ? 1.0 : p.kind === "slider" ? 1.25 : 1.4;
         return (
-          <Html key={p.to} position={[p.door.x, fy + h, p.door.y]} center zIndexRange={[20, 0]}>
+          <SceneHtml key={p.to} position={[p.door.x, fy + h, p.door.y]}>
             <button type="button" className="beacon beacon-portal" onClick={() => onPortal(p)} aria-label={`Go to ${p.label}`}>
               <span className="beacon-dot">
                 <ArrowUpRight className="size-4" strokeWidth={1.4} aria-hidden="true" />
               </span>
               <span className="beacon-label">{p.label}</span>
             </button>
-          </Html>
+          </SceneHtml>
         );
       })}
       {scene.pins.map((info) => (
-        <Html key={info.id} position={[info.at.x, fy + info.at.h, info.at.y]} center zIndexRange={[20, 0]}>
+        <SceneHtml key={info.id} position={[info.at.x, fy + info.at.h, info.at.y]}>
           <button
             type="button"
             className="beacon beacon-pin"
@@ -362,7 +362,7 @@ function Markers({ scene, onPortal }: { scene: TourSceneData; onPortal: (p: Scen
             </span>
             <span className="beacon-label">{info.title}</span>
           </button>
-        </Html>
+        </SceneHtml>
       ))}
     </group>
   );
